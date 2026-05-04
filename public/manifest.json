@@ -1,0 +1,17 @@
+{
+  "name": "USB Trackpad",
+  "short_name": "Trackpad",
+  "description": "Minimalist USB Trackpad with Meditative Quotes",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#050505",
+  "theme_color": "#050505",
+  "icons": [
+    {
+      "src": "https://img.icons8.com/ios-filled/512/4ade80/touchpad.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

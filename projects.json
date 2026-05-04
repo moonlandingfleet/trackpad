@@ -1,0 +1,21 @@
+[
+  {
+    "name": "USB Trackpad",
+    "summary": "Turns a tablet into a USB trackpad for PC control via WebSocket communication, featuring mouse control, keyboard input, dictation, and clipboard bridging capabilities",
+    "status": "In Progress",
+    "progress": 80,
+    "branch": "",
+    "notes": "C# backend (MouseController.exe) handles mouse/keyboard input. Node.js server bridges WebSocket connections from tablet to PC. Tablet runs as PWA with trackpad UI, dictation, and settings.",
+    "start_date": "2026-04-29",
+    "deadline": "",
+    "tags": "trackpad,tablet,usb,mouse-control,dictation,websocket,pwa",
+    "priority": "Medium",
+    "estimated_hours": 0,
+    "actual_hours": 0,
+    "budget": 0,
+    "spent": 0,
+    "specs": "C# .NET 10.0 Windows target for MouseController; Node.js with Express and WebSocket (ws) for server; HTML5/CSS3/JS PWA client; ADB reverse tethering for tablet connection; Multi-touch trackpad with gesture support",
+    "ai_comments": "Project shows good architecture separation between C# native input control and Node.js web bridge. Consider adding error handling for ADB disconnection scenarios. The PWA approach is solid for cross-platform tablet compatibility. Settings UI is minimal but functional.",
+    "tools_to_link": ["MouseController.cs", "server.js", "trackpad.js", "index.html", "KeyboardController.cs", "ClipboardBridge.cs", "CommandExecutor.cs"]
+  }
+]
