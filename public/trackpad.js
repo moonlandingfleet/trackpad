@@ -9,6 +9,10 @@ let copyButton = null;
 let recognition = null;
 let isListening = false;
 
+// Audio/VAD variables
+let audioContext = null, analyser = null, microphone = null, animationId = null;
+let silenceStartTime = null, silenceTimeout = 3000, volumeThreshold = 10, dataArray = null;
+
 let lastTouchX = 0;
 let lastTouchY = 0;
 let touchStartTime = 0;
@@ -120,90 +124,88 @@ function updateBottomBarVisibility() {
   }
 }
 
+async function startAudioCapture() {
+  try {
+    microphone = await navigator.mediaDevices.getUserMedia({ audio: true });
+    audioContext = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioContext.state === 'suspended') await audioContext.resume();
+    analyser = audioContext.createAnalyser();
+    analyser.fftSize = 256;
+    analyser.connect(audioContext.destination);
+    dataArray = new Uint8Array(analyser.frequencyBinCount);
+    animateAudio();
+  } catch (e) { console.warn('[AUDIO]', e.message); }
+}
+
+function animateAudio() {
+  if (!isListening) return;
+  animationId = requestAnimationFrame(animateAudio);
+  if (!analyser || !dataArray) return;
+  analyser.getByteFrequencyData(dataArray);
+  let sum = 0;
+  for (let i = 0; i < dataArray.length; i++) sum += dataArray[i];
+  const vol = sum / dataArray.length;
+  if (bottomBar) bottomBar.style.border = `${(1 + vol/255*3).toFixed(1)}px solid rgba(255,255,255,${(0.3+vol/255*0.7).toFixed(2)})`;
+  if (vol < volumeThreshold) {
+    if (!silenceStartTime) silenceStartTime = Date.now();
+    else if (Date.now() - silenceStartTime > silenceTimeout) {
+      silenceStartTime = null;
+      if (isListening) { isListening = false; recognition.stop(); }
+    }
+  } else silenceStartTime = null;
+}
+
+function cleanupAudio() {
+  if (microphone) { microphone.getTracks().forEach(t => t.stop()); microphone = null; }
+  if (audioContext) { audioContext.close(); audioContext = null; }
+  if (animationId) { cancelAnimationFrame(animationId); animationId = null; }
+  if (bottomBar) bottomBar.style.border = '';
+  silenceStartTime = null;
+}
+
 function initVoice() {
   try {
     const SR = window.webkitSpeechRecognition || window.SpeechRecognition;
-    if (!SR) {
-      console.error('[VOICE] No SpeechRecognition - use Chrome/Edge!');
-      alert('Speech recognition only works in Chrome or Edge!');
-      return;
-    }
+    if (!SR) { alert('Speech recognition only works in Chrome or Edge!'); return; }
 
     recognition = new SR();
     recognition.continuous = false;
     recognition.interimResults = false;
     recognition.lang = isSpanish ? 'es-ES' : 'en-US';
-    recognition.maxAlternatives = 1;
 
     recognition.onstart = () => {
-      console.log('[VOICE] ✓ STARTED');
       if (micButton) micButton.classList.add('listening');
-      const bottomBar = document.getElementById('bottom-bar');
       if (bottomBar) bottomBar.classList.add('recording');
-      updateBottomBarVisibility();
+      silenceStartTime = null;
     };
 
     recognition.onresult = (event) => {
-      console.log('[VOICE] ✓✓✓ RESULT EVENT FIRED ✓✓✓');
       let text = '';
-      
-      for (let i = 0; i < event.results.length; i++) {
-        if (event.results[i].isFinal) {
-          text += event.results[i][0].transcript;
-        }
-      }
-      
-      console.log('[VOICE] TRANSCRIBED TEXT:', text);
-      
-      if (dictationBox && text.trim()) {
-        const existingText = dictationBox.value.trim();
-        dictationBox.value = existingText ? (existingText + ' ' + text.trim()) : text.trim();
-        updateBottomBarVisibility();
-      }
-    };
-
-    recognition.onerror = (event) => {
-      console.error('[VOICE] ❌ ERROR:', event.error);
-      alert('Speech error: ' + event.error);
+      for (let i = 0; i < event.results.length; i++) text += event.results[i][0].transcript;
+      if (dictationBox && text.trim()) { dictationBox.value += text + ' '; updateBottomBarVisibility(); }
     };
 
     recognition.onend = () => {
-      console.log('[VOICE] ✓ ENDED');
-      isListening = false;
       if (micButton) micButton.classList.remove('listening');
-      const bottomBar = document.getElementById('bottom-bar');
       if (bottomBar) bottomBar.classList.remove('recording');
+      cleanupAudio();
       updateBottomBarVisibility();
+      if (isListening) setTimeout(() => { try { recognition.start(); } catch(e) { isListening = false; } }, 100);
     };
 
-    console.log('[VOICE] ✓ INITIALIZED SUCCESSFULLY');
-  } catch (error) {
-    console.error('[VOICE] ❌ INIT ERROR:', error);
-    alert('Speech recognition init error: ' + error.message);
-  }
+  } catch (e) { alert('Speech init error: ' + e.message); }
 }
 
 function toggleRecording() {
-  if (!recognition) {
-    alert('Speech recognition not available');
-    return;
-  }
-
+  if (!recognition) return;
   if (isListening) {
     isListening = false;
     recognition.stop();
-    console.log('[VOICE] STOP CLICKED');
   } else {
-    try {
-      console.log('[VOICE] START CLICKED');
-      recognition.lang = isSpanish ? 'es-ES' : 'en-US';
-      recognition.start();
-      isListening = true;
-      console.log('[VOICE] ✓ STARTED');
-    } catch (e) {
-      console.error('[VOICE] ❌ START ERROR:', e);
-      alert('Error: ' + e.message);
-    }
+    isListening = true;
+    recognition.lang = isSpanish ? 'es-ES' : 'en-US';
+    recognition.start();
+    startAudioCapture().catch(() => {});
   }
 }
 
@@ -278,6 +280,7 @@ function saveSettings() {
   localStorage.setItem('trackpad_sensitivity', sensitivity);
   localStorage.setItem('trackpad_spanish', isSpanish);
   localStorage.setItem('trackpad_autohide_bar', isAutoHideBar);
+  localStorage.setItem('trackpad_silence_timeout', (silenceTimeout / 1000).toFixed(1));
 }
 
 function loadSettings() {
@@ -286,6 +289,8 @@ function loadSettings() {
   sensitivity = localStorage.getItem('trackpad_sensitivity') || 'normal';
   isSpanish = localStorage.getItem('trackpad_spanish') === 'true';
   isAutoHideBar = localStorage.getItem('trackpad_autohide_bar') !== 'false';
+  const saved = parseFloat(localStorage.getItem('trackpad_silence_timeout'));
+  silenceTimeout = saved ? saved * 1000 : 3000;
 }
 
 function initElements() {
@@ -294,7 +299,11 @@ function initElements() {
   settingsButton = document.getElementById('settingsBtn');
   micButton = document.getElementById('pttBtn');
   dictationBox = document.getElementById('dictationBox');
+  bottomBar = document.getElementById('bottom-bar');
   copyButton = document.getElementById('copyBtn');
+  clearButton = document.getElementById('clearBtn');
+  silenceTimeoutSlider = document.getElementById('silence-timeout');
+  silenceValueDisplay = document.getElementById('silence-value');
 }
 
 function attachEventListeners() {
@@ -310,6 +319,12 @@ function attachEventListeners() {
 
   if (copyButton) {
     copyButton.addEventListener('click', copyToPC);
+  }
+
+  if (clearButton) {
+    clearButton.addEventListener('click', () => {
+      if (dictationBox) { dictationBox.value = ''; updateBottomBarVisibility(); }
+    });
   }
 
   if (settingsButton) {
@@ -351,6 +366,17 @@ function attachEventListeners() {
       saveSettings();
       updateBottomBarVisibility();
     });
+  }
+
+  if (silenceTimeoutSlider && silenceValueDisplay) {
+    silenceTimeoutSlider.value = silenceTimeout / 1000;
+    silenceValueDisplay.textContent = (silenceTimeout / 1000).toFixed(1) + 's';
+    silenceTimeoutSlider.addEventListener('input', (e) => {
+      const val = parseFloat(e.target.value);
+      silenceTimeout = val * 1000;
+      silenceValueDisplay.textContent = val.toFixed(1) + 's';
+    });
+    silenceTimeoutSlider.addEventListener('change', saveSettings);
   }
 
   const sensitivitySensitive = document.getElementById('sensitivity-sensitive');

@@ -165,6 +165,14 @@
       background: rgba(255, 255, 255, 0.15);
     }
 
+    .clear-btn {
+      width: 36px; height: 36px; border-radius: 12px; border: none;
+      background: rgba(255, 255, 255, 0.05); color: #fff;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0; margin-left: 8px; transition: all 0.2s;
+    }
+    .clear-btn:active { transform: scale(0.95); background: rgba(255, 255, 255, 0.15); }
+
     /* ============================================
    QUOTE DISPLAY (CENTER - PROFESSIONAL)
    ============================================ */
@@ -462,6 +470,13 @@
           <input type="radio" id="sensitivity-precision" name="sensitivity" value="precision">
           <label for="sensitivity-precision">Precision</label>
         </div>
+        <div class="setting-row">
+          <span>Breathing Time (sec)</span>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <input type="range" id="silence-timeout" min="1" max="10" value="3" step="0.5" style="width:100px;">
+            <span id="silence-value" style="font-size:0.85rem;color:#aaa;min-width:30px;">3s</span>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -477,11 +492,13 @@
           <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
         </svg>
       </button>
+      <button class="clear-btn" id="clearBtn" aria-label="Clear text">
+        <span style="font-weight:bold;font-size:1.25rem;">✕</span>
+      </button>
     </div>
 
   </div>
 
   <script src="trackpad.js"></script>
 </body>
-
 </html>
