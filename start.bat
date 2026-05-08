@@ -22,11 +22,23 @@ if %ERRORLEVEL% NEQ 0 (
 
 echo [INFO] Using ADB at: !ADB!
 echo [INFO] Attempting to reverse port 3000...
-"!ADB!" reverse tcp:3000 tcp:3000
-if %ERRORLEVEL% NEQ 0 (
-    echo [ERROR] ADB reverse failed. Is your tablet connected via USB?
-) else (
-    echo [SUCCESS] ADB reverse successful.
+
+set "ADB_REVERSED=0"
+for /L %%i in (1,1,3) do (
+    if !ADB_REVERSED! EQU 0 (
+        "!ADB!" reverse tcp:3000 tcp:3000
+        if !ERRORLEVEL! EQU 0 (
+            echo [SUCCESS] ADB reverse successful.
+            set "ADB_REVERSED=1"
+        ) else (
+            echo [RETRY %%i/3] ADB reverse failed. Waiting 3 seconds...
+            timeout /t 3 /nobreak >nul
+        )
+    )
+)
+if !ADB_REVERSED! EQU 0 (
+    echo [ERROR] ADB reverse failed after 3 attempts. Is your tablet connected via USB?
+    echo [INFO] The server will keep running. Connect the tablet and re-run start.bat, or manually run: !ADB! reverse tcp:3000 tcp:3000
 )
 
 :LAUNCH

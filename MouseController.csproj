@@ -9,11 +9,12 @@
     <EnableDefaultItems>false</EnableDefaultItems>
   </PropertyGroup>
 
-  <ItemGroup>
-    <Compile Include="MouseController.cs" />
-    <Compile Include="Controllers\KeyboardController.cs" />
-    <Compile Include="Controllers\ClipboardBridge.cs" />
-    <Compile Include="Controllers\CommandExecutor.cs" />
-  </ItemGroup>
+   <ItemGroup>
+     <Compile Include="MouseController.cs" />
+     <Compile Include="Controllers\KeyboardController.cs" />
+     <Compile Include="Controllers\ClipboardBridge.cs" />
+     <Compile Include="Controllers\CommandExecutor.cs" />
+     <Compile Include="Controllers\VoiceCommandRegistry.cs" />
+   </ItemGroup>
 
 </Project>

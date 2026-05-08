@@ -1,504 +1,491 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>USB Trackpad</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>USB Trackpad</title>
+    <!-- Google Fonts: Inter for UI, Playfair Display for quotes -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Playfair+Display:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+    <link rel="icon" href="favicon.ico" type="image/x-icon">
+    <style>
+        /* ============================================ CSS VARIABLES ============================================ */
+        :root {
+            --bg: #050505;
+            --border: rgba(255, 255, 255, 0.08);
+        }
+        /* ============================================ GLOBAL STYLES ============================================ */
+        * {
+            -webkit-tap-highlight-color: transparent;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            background: var(--bg);
+            color: #fff;
+            font-family: 'Inter', sans-serif;
+            overflow: hidden;
+            touch-action: none;
+        }
+        /* ============================================ TRACKPAD AREA ============================================ */
+        #trackpad {
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle at center, #111 0%, var(--bg) 100%);
+            position: relative;
+        }
+        /* ============================================ STATUS INDICATOR ============================================ */
+        #status-dot {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #333;
+            z-index: 100;
+            transition: all 0.3s;
+        }
+        #status-dot.connected {
+            background: #fff;
+            box-shadow: 0 0 10px rgba(255, 255, 255, 0.8);
+        }
+        /* ============================================ SETTINGS BUTTON (GEAR ICON) ============================================ */
+#settingsBtn {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    width: 44px;
+    height: 44px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: #aaa;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    padding: 0;
+    overflow: visible;
+    transition: all 0.2s;
+    touch-action: auto;
+}
+        #settingsBtn:active {
+            transform: scale(0.95);
+            background: rgba(255, 255, 255, 0.1);
+            color: #fff;
+        }
+        #settingsBtn .gear-icon {
+            width: 24px;
+            height: 24px;
+            color: #aaa;
+        }
+        #settingsBtn:active .gear-icon {
+            color: #fff;
+        }
+        /* ============================================ MIC BUTTON ============================================ */
+        #micContainer {
+            position: absolute;
+            top: 30%;
+            right: 12%;
+            z-index: 100;
+        }
+#pttBtn {
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    border: none;
+    background: radial-gradient(circle, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.03) 70%);
+    color: #888;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.3s;
+    box-shadow: none;
+    touch-action: auto;
+}
+        #pttBtn:active {
+            transform: scale(0.95);
+        }
+        #pttBtn.listening {
+            background: #fff;
+            color: #000;
+            box-shadow: 0 0 40px rgba(255, 255, 255, 0.4);
+        }
+        /* ============================================ COPY BUTTON ============================================ */
+        .copy-btn {
+            width: 44px;
+            height: 44px;
+            border-radius: 14px;
+            border: none;
+            background: rgba(255, 255, 255, 0.08);
+            color: #fff;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            transition: all 0.2s;
+        }
+        .copy-btn:active {
+            transform: scale(0.95);
+            background: rgba(255, 255, 255, 0.15);
+        }
+        /* ============================================ CLEAR BUTTON ============================================ */
+        .clear-btn {
+            width: 36px;
+            height: 36px;
+            border-radius: 12px;
+            border: none;
+            background: rgba(255, 255, 255, 0.05);
+            color: #fff;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            transition: all 0.2s;
+            margin-left: 8px;
+        }
+        .clear-btn:active {
+            transform: scale(0.95);
+            background: rgba(255, 255, 255, 0.15);
+        }
 
-  <!-- Google Fonts: Inter for UI, Playfair Display for quotes -->
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Playfair+Display:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
-  <link rel="icon" href="favicon.ico" type="image/x-icon">
+        /* Fullscreen Button */
+.fullscreen-btn {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: none;
+    background: rgba(255, 255, 255, 0.1);
+    color: #fff;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+    z-index: 1000;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+    touch-action: auto;
+}
 
-  <style>
-    /* ============================================
-   CSS VARIABLES
-   ============================================ */
-    :root {
-      --bg: #050505;
-      --border: rgba(255, 255, 255, 0.08);
-    }
+        .fullscreen-btn:active {
+            transform: scale(0.95);
+            background: rgba(255, 255, 255, 0.2);
+        }
 
-    /* ============================================
-   GLOBAL STYLES
-   ============================================ */
-    * {
-      -webkit-tap-highlight-color: transparent;
-    }
-
-    body,
-    html {
-      margin: 0;
-      padding: 0;
-      width: 100%;
-      height: 100%;
-      background: var(--bg);
-      color: #fff;
-      font-family: 'Inter', sans-serif;
-      overflow: hidden;
-      touch-action: none;
-    }
-
-    /* ============================================
-   TRACKPAD AREA
-   ============================================ */
-    #trackpad {
-      width: 100%;
-      height: 100%;
-      background: radial-gradient(circle at center, #111 0%, var(--bg) 100%);
-      position: relative;
-    }
-
-    /* ============================================
-   STATUS INDICATOR
-   ============================================ */
-    #status-dot {
-      position: absolute;
-      top: 20px;
-      left: 20px;
-      width: 10px;
-      height: 10px;
-      border-radius: 50%;
-      background: #333;
-      z-index: 100;
-      transition: all 0.3s;
-    }
-
-    #status-dot.connected {
-      background: #fff;
-      box-shadow: 0 0 10px rgba(255, 255, 255, 0.8);
-    }
-
-    /* ============================================
-   SETTINGS BUTTON (GEAR ICON)
-   ============================================ */
-    #settingsBtn {
-      position: absolute;
-      top: 16px;
-      right: 16px;
-      width: 44px;
-      height: 44px;
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      color: #aaa;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      border-radius: 50%;
-      padding: 0;
-      overflow: visible;
-      transition: all 0.2s;
-    }
-
-    #settingsBtn:active {
-      transform: scale(0.95);
-      background: rgba(255, 255, 255, 0.1);
-      color: #fff;
-    }
-
-    #settingsBtn .gear-icon {
-      width: 24px;
-      height: 24px;
-      color: #aaa;
-    }
-
-    #settingsBtn:active .gear-icon {
-      color: #fff;
-    }
-
-    /* ============================================
-   MIC BUTTON
-   ============================================ */
-    #micContainer {
-      position: absolute;
-      top: 30%;
-      right: 12%;
-      z-index: 100;
-    }
-
-    #pttBtn {
-      width: 72px;
-      height: 72px;
-      border-radius: 50%;
-      border: none;
-      background: radial-gradient(circle, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.03) 70%);
-      color: #888;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      transition: all 0.3s;
-      box-shadow: none;
-    }
-
-    #pttBtn:active {
-      transform: scale(0.95);
-    }
-
-    #pttBtn.listening {
-      background: #fff;
-      color: #000;
-      box-shadow: 0 0 40px rgba(255, 255, 255, 0.4);
-    }
-
-    /* ============================================
-   COPY BUTTON
-   ============================================ */
-    .copy-btn {
-      width: 44px;
-      height: 44px;
-      border-radius: 14px;
-      border: none;
-      background: rgba(255, 255, 255, 0.08);
-      color: #fff;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-      transition: all 0.2s;
-    }
-
-    .copy-btn:active {
-      transform: scale(0.95);
-      background: rgba(255, 255, 255, 0.15);
-    }
-
-    .clear-btn {
-      width: 36px; height: 36px; border-radius: 12px; border: none;
-      background: rgba(255, 255, 255, 0.05); color: #fff;
-      display: flex; align-items: center; justify-content: center;
-      flex-shrink: 0; margin-left: 8px; transition: all 0.2s;
-    }
-    .clear-btn:active { transform: scale(0.95); background: rgba(255, 255, 255, 0.15); }
-
-    /* ============================================
-   QUOTE DISPLAY (CENTER - PROFESSIONAL)
-   ============================================ */
-    #quote-display {
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%);
-      width: 85%;
-      max-width: 700px;
-      text-align: center;
-      color: rgba(255, 255, 255, 0.65);
-      font-family: 'Playfair Display', Georgia, 'Times New Roman', serif;
-      font-size: 1.875rem;
-      font-weight: 400;
-      font-style: italic;
-      line-height: 1.6;
-      pointer-events: none;
-      z-index: 10;
-    }
-
-    /* ============================================
-   BOTTOM BAR & DICTATION
-   ============================================ */
-    #bottom-bar {
-      position: absolute;
-      bottom: 8%;
-      left: 50%;
-      transform: translateX(-50%);
-      width: calc(100% - 48px);
-      max-width: 600px;
-      padding: 12px 16px;
-      background: rgba(10, 10, 10, 0.85);
-      backdrop-filter: blur(20px);
-      border-radius: 24px;
-      border: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
-      z-index: 50;
-      transition: border-color 0.15s, box-shadow 0.15s, opacity 0.3s, transform 0.3s;
-      opacity: 1;
-    }
-
-    #bottom-bar.hidden {
-      opacity: 0;
-      pointer-events: none;
-      transform: translateX(-50%) translateY(20px);
-    }
-
-    #bottom-bar.recording {
-      border-color: rgba(255, 255, 255, 0.8);
-      box-shadow: 0 0 20px rgba(255, 255, 255, 0.2);
-    }
-
-    #dictation-wrap {
-      flex: 1;
-      display: flex;
-      align-items: center;
-      background: rgba(0, 0, 0, 0.3);
-      border-radius: 16px;
-      overflow: hidden;
-      min-height: 48px;
-      max-height: 160px;
-    }
-
-    #dictationBox {
-      flex: 1;
-      border: none;
-      outline: none;
-      resize: none;
-      background: transparent;
-      color: #fff;
-      padding: 14px;
-      font-size: 1.1rem;
-      font-family: 'Inter', sans-serif;
-    }
-
-    /* ============================================
-   SETTINGS PANEL
-   ============================================ */
-    #settings-panel {
-      display: none;
-      position: absolute;
-      top: 70px;
-      right: 16px;
-      width: 220px;
-      z-index: 200;
-      background: rgba(12, 12, 12, 0.96);
-      backdrop-filter: blur(20px);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 20px;
-      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
-    }
-
-    #settings-panel .title {
-      font-size: 0.9rem;
-      font-weight: 600;
-      margin-bottom: 20px;
-      color: #eee;
-    }
-
-    .setting-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 14px;
-      color: #aaa;
-      font-size: 0.85rem;
-    }
-
-    .setting-row input {
-      width: 20px;
-      height: 20px;
-      cursor: pointer;
-      position: relative;
-    }
-
-    /* Custom checkbox styling for better visibility */
-    .setting-row input[type="checkbox"] {
-      -webkit-appearance: none;
-      -moz-appearance: none;
-      appearance: none;
-      background: rgba(255, 255, 255, 0.1);
-      border: 1px solid rgba(255, 255, 255, 0.3);
-      border-radius: 4px;
-      position: relative;
-      transition: all 0.2s;
-    }
-
-    .setting-row input[type="checkbox"]:checked {
-      background: #fff;
-      border-color: #fff;
-    }
-
-    .setting-row input[type="checkbox"]:checked::after {
-      content: '✓';
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%);
-      color: #000;
-      font-size: 14px;
-      font-weight: bold;
-    }
-
-    .setting-row input[type="checkbox"]:hover {
-      border-color: rgba(255, 255, 255, 0.6);
-    }
-
-    /* Custom radio button styling */
-    .setting-row.radio-group {
-      flex-direction: column;
-      align-items: flex-start;
-      gap: 10px;
-    }
-
-    .setting-row.radio-group .radio-option {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      width: 100%;
-    }
-
-    .setting-row input[type="radio"] {
-      -webkit-appearance: none;
-      -moz-appearance: none;
-      appearance: none;
-      width: 18px;
-      height: 18px;
-      background: rgba(255, 255, 255, 0.1);
-      border: 1px solid rgba(255, 255, 255, 0.3);
-      border-radius: 50%;
-      position: relative;
-      cursor: pointer;
-      transition: all 0.2s;
-      flex-shrink: 0;
-    }
-
-    .setting-row input[type="radio"]:checked {
-      background: #fff;
-      border-color: #fff;
-    }
-
-    .setting-row input[type="radio"]:checked::after {
-      content: '';
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%);
-      width: 8px;
-      height: 8px;
-      background: #000;
-      border-radius: 50%;
-    }
-
-    .setting-row input[type="radio"]:hover {
-      border-color: rgba(255, 255, 255, 0.6);
-    }
-
-    .setting-row select {
-      background: rgba(255, 255, 255, 0.1);
-      border: 1px solid rgba(255, 255, 255, 0.3);
-      color: #fff;
-      padding: 6px 10px;
-      border-radius: 4px;
-      cursor: pointer;
-      font-family: 'Inter', sans-serif;
-      font-size: 0.85rem;
-      outline: none;
-    }
-
-    .setting-row select option {
-      background: #1a1a1a;
-      color: #fff;
-    }
-  </style>
+        .fullscreen-btn svg {
+            pointer-events: none;
+        }
+        /* ============================================ QUOTE DISPLAY (CENTER - PROFESSIONAL) ============================================ */
+        #quote-display {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 85%;
+            max-width: 700px;
+            text-align: center;
+            color: rgba(255, 255, 255, 0.65);
+            font-family: 'Playfair Display', Georgia, 'Times New Roman', serif;
+            font-size: 1.875rem;
+            font-weight: 400;
+            font-style: italic;
+            line-height: 1.6;
+            pointer-events: none;
+            z-index: 10;
+        }
+        /* ============================================ BOTTOM BAR & DICTATION ============================================ */
+#bottom-bar {
+    position: fixed;
+    bottom: 8%;
+    left: 50%;
+    transform: translateX(-50%);
+    width: calc(100% - 48px);
+    max-width: 600px;
+    padding: 12px 16px;
+    background: rgba(10, 10, 10, 0.85);
+    backdrop-filter: blur(20px);
+    border-radius: 24px;
+    border: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+    z-index: 50;
+    transition: border-color 0.15s, border 0.1s, box-shadow 0.1s, opacity 0.3s, transform 0.3s;
+    opacity: 1;
+    touch-action: auto;
+}
+        #bottom-bar.hidden {
+            opacity: 0;
+            pointer-events: none;
+            transform: translateX(-50%) translateY(20px);
+        }
+#bottom-bar.recording {
+}
+        #dictation-wrap {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 16px;
+            overflow: hidden;
+            min-height: 48px;
+            max-height: 160px;
+        }
+#dictationBox {
+    flex: 1;
+    border: none;
+    outline: none;
+    resize: none;
+    background: transparent;
+    color: #fff;
+    padding: 14px;
+    font-size: 1.1rem;
+    font-family: 'Inter', sans-serif;
+    min-height: 24px;
+    max-height: 120px;
+    overflow-y: auto;
+    line-height: 1.4;
+    -webkit-overflow-scrolling: touch;
+}
+        /* ============================================ SETTINGS PANEL ============================================ */
+        #settings-panel {
+            display: none;
+            position: absolute;
+            top: 70px;
+            right: 16px;
+            width: 220px;
+            z-index: 200;
+            background: rgba(12, 12, 12, 0.96);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 20px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
+        }
+        #settings-panel .title {
+            font-size: 0.9rem;
+            font-weight: 600;
+            margin-bottom: 20px;
+            color: #eee;
+        }
+        .setting-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 14px;
+            color: #aaa;
+            font-size: 0.85rem;
+        }
+        .setting-row input {
+            width: 20px;
+            height: 20px;
+            cursor: pointer;
+            position: relative;
+        }
+        /* Custom checkbox styling for better visibility */
+        .setting-row input[type="checkbox"] {
+            -webkit-appearance: none;
+            -moz-appearance: none;
+            appearance: none;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            border-radius: 4px;
+            position: relative;
+            transition: all 0.2s;
+        }
+        .setting-row input[type="checkbox"]:checked {
+            background: #fff;
+            border-color: #fff;
+        }
+        .setting-row input[type="checkbox"]:checked::after {
+            content: '✓';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #000;
+            font-size: 14px;
+            font-weight: bold;
+        }
+        .setting-row input[type="checkbox"]:hover {
+            border-color: rgba(255, 255, 255, 0.6);
+        }
+        /* Custom radio button styling */
+        .setting-row.radio-group {
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 10px;
+        }
+        .setting-row.radio-group .radio-option {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            width: 100%;
+        }
+        .setting-row input[type="radio"] {
+            -webkit-appearance: none;
+            -moz-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            position: relative;
+            cursor: pointer;
+            transition: all 0.2s;
+            flex-shrink: 0;
+        }
+        .setting-row input[type="radio"]:checked {
+            background: #fff;
+            border-color: #fff;
+        }
+        .setting-row input[type="radio"]:checked::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 8px;
+            height: 8px;
+            background: #000;
+            border-radius: 50%;
+        }
+        .setting-row input[type="radio"]:hover {
+            border-color: rgba(255, 255, 255, 0.6);
+        }
+        .setting-row select {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            color: #fff;
+            padding: 6px 10px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-family: 'Inter', sans-serif;
+            font-size: 0.85rem;
+            outline: none;
+        }
+        .setting-row select option {
+            background: #1a1a1a;
+            color: #fff;
+        }
+    </style>
 </head>
-
 <body>
+    <!-- ============================================ USB TRACKPAD UI Layout:
+        - Status dot (top-left)
+        - Settings gear (top-right)
+        - Mic button (upper right quadrant)
+        - Quote display (center, cursive)
+        - Bottom bar (dictation + copy)
+    ============================================ -->
+    <div id="trackpad">
+        <!-- Status Indicator -->
+        <div id="status-dot"></div>
+        <!-- Settings Button (Gear Icon) -->
+        <button id="settingsBtn" aria-label="Settings">
+            <svg class="gear-icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="3"></circle>
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z">
+                </path>
+            </svg>
+        </button>
+        <!-- Microphone Button -->
+        <div id="micContainer">
+            <button id="pttBtn" aria-label="Voice dictation">
+                <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" />
+                    <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                    <line x1="12" y1="19" x2="12" y2="23" />
+                    <line x1="8" y1="23" x2="16" y2="23" />
+                </svg>
+            </button>
+        </div>
+        <!-- Quote Display (Center - Cursive Font) -->
+        <div id="quote-display"></div>
 
-  <!-- ============================================
-     USB TRACKPAD UI
-     Layout:
-     - Status dot (top-left)
-     - Settings gear (top-right)
-     - Mic button (upper right quadrant)
-     - Quote display (center, cursive)
-     - Bottom bar (dictation + copy)
-     ============================================ -->
-
-  <div id="trackpad">
-    <!-- Status Indicator -->
-    <div id="status-dot"></div>
-
-    <!-- Settings Button (Gear Icon) -->
-    <button id="settingsBtn" aria-label="Settings">
-      <svg class="gear-icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor"
-        stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <circle cx="12" cy="12" r="3"></circle>
-        <path
-          d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z">
-        </path>
-      </svg>
-    </button>
-
-    <!-- Microphone Button -->
-    <div id="micContainer">
-      <button id="pttBtn" aria-label="Voice dictation">
-        <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2"
-          stroke-linecap="round" stroke-linejoin="round">
-          <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" />
-          <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
-          <line x1="12" y1="19" x2="12" y2="23" />
-          <line x1="8" y1="23" x2="16" y2="23" />
-        </svg>
-      </button>
+        <!-- Settings Panel -->
+        <div id="settings-panel">
+            <div class="title">Settings</div>
+            <div class="setting-row">
+                <span>Scroll</span>
+                <input type="checkbox" id="scroll-toggle" checked>
+            </div>
+            <div class="setting-row">
+                <span>Reverse Scroll</span>
+                <input type="checkbox" id="reverse-scroll-toggle">
+            </div>
+            <div class="setting-row">
+                <span>Spanish</span>
+                <input type="checkbox" id="spanish-toggle">
+            </div>
+            <div class="setting-row">
+                <span>Auto-hide Bar</span>
+                <input type="checkbox" id="autohide-bar-toggle" checked>
+            </div>
+            <div class="setting-row radio-group">
+                <span style="margin-bottom: 4px;">Sensitivity</span>
+                <div class="radio-option">
+                    <input type="radio" id="sensitivity-sensitive" name="sensitivity" value="sensitive">
+                    <label for="sensitivity-sensitive">Sensitive</label>
+                </div>
+                <div class="radio-option">
+                    <input type="radio" id="sensitivity-normal" name="sensitivity" value="normal" checked>
+                    <label for="sensitivity-normal">Normal</label>
+                </div>
+                <div class="radio-option">
+                    <input type="radio" id="sensitivity-precision" name="sensitivity" value="precision">
+                    <label for="sensitivity-precision">Precision</label>
+                </div>
+</div>
+        </div>
     </div>
 
-    <!-- Quote Display (Center - Cursive Font) -->
-    <div id="quote-display"></div>
+<!-- Fullscreen Button (outside #trackpad for proper fixed positioning) -->
+<button id="fullscreenBtn" aria-label="Toggle Fullscreen" class="fullscreen-btn">
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="15 3 21 3 21 9"></polyline>
+        <polyline points="9 21 3 21 3 15"></polyline>
+        <line x1="21" y1="3" x2="14" y2="10"></line>
+        <line x1="3" y1="21" x2="10" y2="14"></line>
+    </svg>
+</button>
 
-    <!-- Settings Panel -->
-    <div id="settings-panel">
-      <div class="title">Settings</div>
-      <div class="setting-row">
-        <span>Scroll</span>
-        <input type="checkbox" id="scroll-toggle" checked>
-      </div>
-      <div class="setting-row">
-        <span>Reverse Scroll</span>
-        <input type="checkbox" id="reverse-scroll-toggle">
-      </div>
-      <div class="setting-row">
-        <span>Spanish</span>
-        <input type="checkbox" id="spanish-toggle">
-      </div>
-      <div class="setting-row">
-        <span>Auto-hide Bar</span>
-        <input type="checkbox" id="autohide-bar-toggle" checked>
-      </div>
-      <div class="setting-row radio-group">
-        <span style="margin-bottom: 4px;">Sensitivity</span>
-        <div class="radio-option">
-          <input type="radio" id="sensitivity-sensitive" name="sensitivity" value="sensitive">
-          <label for="sensitivity-sensitive">Sensitive</label>
-        </div>
-        <div class="radio-option">
-          <input type="radio" id="sensitivity-normal" name="sensitivity" value="normal" checked>
-          <label for="sensitivity-normal">Normal</label>
-        </div>
-        <div class="radio-option">
-          <input type="radio" id="sensitivity-precision" name="sensitivity" value="precision">
-          <label for="sensitivity-precision">Precision</label>
-        </div>
-        <div class="setting-row">
-          <span>Breathing Time (sec)</span>
-          <div style="display:flex;align-items:center;gap:8px;">
-            <input type="range" id="silence-timeout" min="1" max="10" value="3" step="0.5" style="width:100px;">
-            <span id="silence-value" style="font-size:0.85rem;color:#aaa;min-width:30px;">3s</span>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Bottom Bar (Dictation + Copy) -->
-    <div id="bottom-bar">
-      <div id="dictation-wrap">
+<!-- Bottom Bar (outside #trackpad for proper positioning) -->
+<div id="bottom-bar">
+    <div id="dictation-wrap">
         <textarea id="dictationBox" placeholder="Tap mic to dictate..."></textarea>
-      </div>
-      <button class="copy-btn" id="copyBtn" aria-label="Copy to PC">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"
-          stroke-linecap="round" stroke-linejoin="round">
-          <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
-          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-        </svg>
-      </button>
-      <button class="clear-btn" id="clearBtn" aria-label="Clear text">
-        <span style="font-weight:bold;font-size:1.25rem;">✕</span>
-      </button>
     </div>
+    <button class="copy-btn" id="copyBtn" aria-label="Copy to PC">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+        </svg>
+    </button>
+    <button class="clear-btn" id="clearBtn" aria-label="Clear text">
+        <span style="font-weight:bold;font-size:1.25rem;line-height:1;display:flex;align-items:center;justify-content:center;">✕</span>
+    </button>
+</div>
 
-  </div>
-
-  <script src="trackpad.js"></script>
+    <!-- JavaScript modules (load in dependency order) -->
+<script type="text/javascript" src="config.js?v=25"></script>
+    <script type="text/javascript" src="SettingsManager.js?v=25"></script>
+    <script type="text/javascript" src="UIStateManager.js?v=25"></script>
+    <script type="text/javascript" src="FullscreenManager.js?v=25"></script>
+    <script type="text/javascript" src="QuoteManager.js?v=25"></script>
+    <script type="text/javascript" src="UIManager.js?v=25"></script>
+    <script type="text/javascript" src="WebSocketClient.js?v=25"></script>
+    <script type="text/javascript" src="TouchHandler.js?v=25"></script>
+    <script type="text/javascript" src="VoiceHandler.js?v=25"></script>
+    <script type="text/javascript" src="trackpad.js?v=25"></script>
 </body>
 </html>
