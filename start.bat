@@ -2,8 +2,8 @@
 setlocal enabledelayedexpansion
 echo Starting USB Trackpad Server...
 
-:: 1. Force kill anything on port 3000
-for /f "tokens=5" %%a in ('netstat -aon ^| findstr :3000') do (
+:: 1. Force kill anything on port 3333
+for /f "tokens=5" %%a in ('netstat -aon ^| findstr :3333') do (
     taskkill /F /PID %%a >nul 2>&1
 )
 
@@ -15,18 +15,18 @@ if %ERRORLEVEL% NEQ 0 (
         set "ADB=%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe"
     ) else (
         echo [WARNING] ADB not found in PATH or standard Android SDK location.
-        echo Please make sure USB debugging is enabled and run: adb reverse tcp:3000 tcp:3000
+        echo Please make sure USB debugging is enabled and run: adb reverse tcp:3333 tcp:3333
         goto LAUNCH
     )
 )
 
 echo [INFO] Using ADB at: !ADB!
-echo [INFO] Attempting to reverse port 3000...
+echo [INFO] Attempting to reverse port 3333...
 
 set "ADB_REVERSED=0"
 for /L %%i in (1,1,3) do (
     if !ADB_REVERSED! EQU 0 (
-        "!ADB!" reverse tcp:3000 tcp:3000
+        "!ADB!" reverse tcp:3333 tcp:3333
         if !ERRORLEVEL! EQU 0 (
             echo [SUCCESS] ADB reverse successful.
             set "ADB_REVERSED=1"
@@ -38,7 +38,7 @@ for /L %%i in (1,1,3) do (
 )
 if !ADB_REVERSED! EQU 0 (
     echo [ERROR] ADB reverse failed after 3 attempts. Is your tablet connected via USB?
-    echo [INFO] The server will keep running. Connect the tablet and re-run start.bat, or manually run: !ADB! reverse tcp:3000 tcp:3000
+    echo [INFO] The server will keep running. Connect the tablet and re-run start.bat, or manually run: !ADB! reverse tcp:3333 tcp:3333
 )
 
 :LAUNCH

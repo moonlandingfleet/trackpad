@@ -19,6 +19,10 @@ class VoiceHandler {
     this._restartCount = 0;
     this._volumePulse = 0;
     this._pulseDecayId = null;
+
+    this.audioContext = null;
+    this.analyser = null;
+    this.stream = null;
   }
 
   init() {
@@ -76,18 +80,29 @@ class VoiceHandler {
       this.recognition.onresult = (event) => {
         this._bumpActivity();
 
-        let longest = '';
-        for (let i = 0; i < event.results.length; i++) {
-          const t = event.results[i][0].transcript.trim();
-          if (t.length > longest.length) longest = t;
+        let interimTranscript = '';
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const result = event.results[i];
+          const transcript = result[0].transcript.trim();
+
+          if (result.isFinal) {
+            if (transcript && this.onResult) {
+              console.log('[VOICE]', 'FINAL SEGMENT:', transcript);
+              this.onResult(transcript);
+            }
+          } else {
+            interimTranscript += result[0].transcript;
+          }
         }
 
-        this._lastTranscript = longest;
+        // The remaining unfinalized text
+        this._lastTranscript = interimTranscript;
 
         if (this.onInterimResult) {
           this.onInterimResult(this._lastTranscript);
         }
 
+        // Temporary visual kick until analyzer takes over
         this._volumePulse = 1.0;
         if (this.onVolumeUpdate) this.onVolumeUpdate(1.0);
       };
@@ -177,6 +192,7 @@ class VoiceHandler {
     this.isListening = false;
     this._clearSilenceTimer();
     this._stopPulseDecay();
+    this._stopAudioAnalyzer();
     if (this.onVolumeUpdate) this.onVolumeUpdate(0);
     if (this.onListeningChange) this.onListeningChange(false);
     if (this.onEnd) this.onEnd();
@@ -191,6 +207,7 @@ class VoiceHandler {
     this._manualStop = false;
     this._committed = false;
     this._restartCount = 0;
+    this._setupAudioAnalyzer();
     try {
       this.recognition.lang = this.isSpanish ? CONFIG.VOICE.LANG_ES : CONFIG.VOICE.LANG_EN;
       this.recognition.start();
@@ -231,6 +248,61 @@ class VoiceHandler {
   destroy() {
     this.stop();
     this.recognition = null;
+  }
+
+  async _setupAudioAnalyzer() {
+    if (this.audioContext) return;
+    try {
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContext) return;
+
+      this.audioContext = new AudioContext();
+      if (this.audioContext.state === 'suspended') {
+        await this.audioContext.resume().catch(() => {});
+      }
+      this.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const source = this.audioContext.createMediaStreamSource(this.stream);
+      this.analyser = this.audioContext.createAnalyser();
+      this.analyser.fftSize = 256;
+      source.connect(this.analyser);
+
+      const bufferLength = this.analyser.frequencyBinCount;
+      const dataArray = new Uint8Array(bufferLength);
+
+      const update = () => {
+        if (!this.isListening) return;
+        this.analyser.getByteFrequencyData(dataArray);
+        let sum = 0;
+        for (let i = 0; i < bufferLength; i++) {
+          sum += dataArray[i];
+        }
+        const average = sum / bufferLength;
+        // Normalize 0-255 range to 0.0-1.0 with a slight boost for visibility
+        const volume = Math.min(average / 100, 1.0); 
+        
+        if (this.onVolumeUpdate) {
+          this.onVolumeUpdate(volume);
+        }
+        requestAnimationFrame(update);
+      };
+      update();
+    } catch (e) {
+      console.warn('[VOICE] Audio analyzer failed:', e);
+    }
+  }
+
+  _stopAudioAnalyzer() {
+    if (this.stream) {
+      this.stream.getTracks().forEach(track => track.stop());
+      this.stream = null;
+    }
+    if (this.audioContext) {
+      if (this.audioContext.state !== 'closed') {
+        this.audioContext.close().catch(() => {});
+      }
+      this.audioContext = null;
+    }
+    this.analyser = null;
   }
 
   _startPulseDecay() {

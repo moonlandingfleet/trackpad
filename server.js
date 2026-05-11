@@ -132,7 +132,7 @@ function tryAdbReverse() {
     if (!adb) return;
     try {
         const { spawnSync } = require('child_process');
-        const result = spawnSync(adb, ['reverse', 'tcp:3000', 'tcp:3000'], { timeout: 10000 });
+        const result = spawnSync(adb, ['reverse', 'tcp:3333', 'tcp:3333'], { timeout: 10000 });
         if (result.status === 0) {
             log.info('ADB reverse successful (auto-retry)');
         }
@@ -146,7 +146,7 @@ function startAdbWatcher() {
 setTimeout(startAdbWatcher, 5000);
 
 // --- Start server ---
-const PORT = 3000;
+const PORT = 3333;
 server.listen(PORT, '0.0.0.0', () => {
   console.log(`
 =========================================
@@ -154,8 +154,8 @@ server.listen(PORT, '0.0.0.0', () => {
 =========================================
 1. Connect tablet via USB.
 2. Enable USB Debugging.
-3. Run: adb reverse tcp:3000 tcp:3000
-4. Open http://localhost:3000 on tablet browser.
+3. Run: adb reverse tcp:3333 tcp:3333
+4. Open http://localhost:3333 on tablet browser.
 =========================================
   `);
 });
