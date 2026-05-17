@@ -32,30 +32,32 @@ class VoiceHandler {
     if (this.onListeningChange) this.onListeningChange(true);
     if (this.onStart) this.onStart();
 
-      this.whisperEngine = new WhisperEngine({
-        language: this.isSpanish ? 'es' : 'en',
-        onResult: (text) => {
-          console.log('[VOICE]', 'WHISPER RESULT:', text);
-          if (this.onResult) this.onResult(text);
-        },
-        onStart: () => {
-          console.log('[VOICE]', 'Whisper capture started');
-        },
-        onEnd: () => {
-          console.log('[VOICE]', 'Whisper capture ended');
-        },
-        onError: (err) => {
-          console.error('[VOICE]', 'Whisper error:', err);
-          if (this.onError) this.onError(err);
-        },
-        onFrequencyData: (data) => {
-          if (this.onFrequencyData) this.onFrequencyData(data);
-        },
-        onVADStatus: (isSpeech, level) => {
-          if (this.onVADStatus) this.onVADStatus(isSpeech, level);
-        },
-        wsClient: this.wsClient,
-      });
+  this.whisperEngine = new WhisperEngine({
+      language: this.isSpanish ? 'es' : 'en',
+      onResult: (text) => {
+        console.log('[VOICE]', 'WHISPER RESULT:', text);
+        if (this.onResult) this.onResult(text);
+      },
+      onStart: () => {
+        console.log('[VOICE]', 'Whisper capture started');
+      },
+      onEnd: () => {
+        console.log('[VOICE]', 'Whisper capture ended — auto-stop');
+        if (this.isListening) this.stop();
+      },
+      onError: (err) => {
+        console.error('[VOICE]', 'Whisper error:', err);
+        if (this.onError) this.onError(err);
+        if (this.isListening) this.stop();
+      },
+      onFrequencyData: (data) => {
+        if (this.onFrequencyData) this.onFrequencyData(data);
+      },
+      onVADStatus: (isSpeech, level) => {
+        if (this.onVADStatus) this.onVADStatus(isSpeech, level);
+      },
+      wsClient: this.wsClient,
+    });
     this.whisperEngine.start();
   }
 

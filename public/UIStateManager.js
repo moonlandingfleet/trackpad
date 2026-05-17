@@ -11,7 +11,14 @@ class UIStateManager {
     this._init();
   }
 
-    _init() {
+    _toggleHasText() {
+    const wrap = this.elements.dictationBox ? this.elements.dictationBox.parentElement : null;
+    if (!wrap) return;
+    const hasText = this._finalText.trim().length > 0;
+    wrap.classList.toggle('has-text', hasText);
+  }
+
+  _init() {
         this._syncFinalText();
         this.updateBottomBarVisibility();
     }
@@ -120,7 +127,6 @@ class UIStateManager {
     const timer = this.elements.recTimer;
     if (timer) {
       timer.classList.remove('active', 'warning');
-      timer.textContent = this._formatTime(this._recMaxMs);
     }
   }
 
@@ -169,20 +175,22 @@ class UIStateManager {
     }
     this._interimText = '';
     this._renderText();
+    this._toggleHasText();
     this.updateBottomBarVisibility();
     if (this.elements.dictationBox) {
       this.elements.dictationBox.scrollTop = this.elements.dictationBox.scrollHeight;
     }
   }
 
-    clearDictation() {
-        if (this.elements.dictationBox) {
-            this._finalText = '';
-            this._interimText = '';
-            this.elements.dictationBox.value = '';
-            this.updateBottomBarVisibility();
-        }
+  clearDictation() {
+    if (this.elements.dictationBox) {
+      this._finalText = '';
+      this._interimText = '';
+      this.elements.dictationBox.value = '';
+      this._toggleHasText();
+      this.updateBottomBarVisibility();
     }
+  }
 
     getDictationText() {
         return this._finalText || (this.elements.dictationBox ? this.elements.dictationBox.value : '');
