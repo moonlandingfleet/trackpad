@@ -84,13 +84,17 @@
         #settingsBtn:active .gear-icon {
             color: #fff;
         }
-        /* ============================================ MIC BUTTON ============================================ */
-        #micContainer {
-            position: absolute;
-            top: 30%;
-            right: 12%;
-            z-index: 100;
-        }
+/* ============================================ MIC BUTTON ============================================ */
+#micContainer {
+  position: absolute;
+  top: 30%;
+  right: 12%;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
 #pttBtn {
     width: 72px;
     height: 72px;
@@ -109,11 +113,28 @@
         #pttBtn:active {
             transform: scale(0.95);
         }
-        #pttBtn.listening {
-            background: #fff;
-            color: #000;
-            box-shadow: 0 0 40px rgba(255, 255, 255, 0.4);
-        }
+#pttBtn.listening {
+  background: #fff;
+  color: #000;
+  box-shadow: 0 0 40px rgba(255, 255, 255, 0.4);
+}
+#recTimer {
+  font-size: 0.7rem;
+  font-family: 'Inter', sans-serif;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 255, 255, 0);
+  letter-spacing: 0.5px;
+  transition: color 0.3s;
+  pointer-events: none;
+  white-space: nowrap;
+}
+#recTimer.active {
+  color: rgba(255, 255, 255, 0.5);
+}
+#recTimer.warning {
+  color: rgba(255, 255, 255, 0.85);
+}
         /* ============================================ COPY BUTTON ============================================ */
         .copy-btn {
             width: 44px;
@@ -239,22 +260,42 @@
             overflow: hidden;
             min-height: 48px;
             max-height: 160px;
+            position: relative;
         }
+#waveform {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  display: none;
+  pointer-events: none;
+  border-radius: 16px;
+  z-index: 1;
+}
+#waveform.active {
+  display: block;
+}
 #dictationBox {
-    flex: 1;
-    border: none;
-    outline: none;
-    resize: none;
-    background: transparent;
-    color: #fff;
-    padding: 14px;
-    font-size: 1.1rem;
-    font-family: 'Inter', sans-serif;
-    min-height: 24px;
-    max-height: 120px;
-    overflow-y: auto;
-    line-height: 1.4;
-    -webkit-overflow-scrolling: touch;
+  flex: 1;
+  border: none;
+  outline: none;
+  resize: none;
+  background: transparent;
+  color: #fff;
+  padding: 14px;
+  font-size: 1.1rem;
+  font-family: 'Inter', sans-serif;
+  min-height: 24px;
+  max-height: 120px;
+  overflow-y: auto;
+  line-height: 1.4;
+  -webkit-overflow-scrolling: touch;
+  position: relative;
+  z-index: 2;
+}
+#dictation-wrap.recording #dictationBox {
+  color: rgba(255, 255, 255, 0.4);
 }
         /* ============================================ SETTINGS PANEL ============================================ */
         #settings-panel {
@@ -399,17 +440,18 @@
                 </path>
             </svg>
         </button>
-        <!-- Microphone Button -->
-        <div id="micContainer">
-            <button id="pttBtn" aria-label="Voice dictation">
-                <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" />
-                    <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
-                    <line x1="12" y1="19" x2="12" y2="23" />
-                    <line x1="8" y1="23" x2="16" y2="23" />
-                </svg>
-            </button>
-        </div>
+<!-- Microphone Button -->
+<div id="micContainer">
+  <button id="pttBtn" aria-label="Voice dictation">
+    <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" />
+      <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+      <line x1="12" y1="19" x2="12" y2="23" />
+      <line x1="8" y1="23" x2="16" y2="23" />
+    </svg>
+  </button>
+  <span id="recTimer">3:00</span>
+</div>
         <!-- Quote Display (Center - Cursive Font) -->
         <div id="quote-display"></div>
 
@@ -463,7 +505,8 @@
 <!-- Bottom Bar (outside #trackpad for proper positioning) -->
 <div id="bottom-bar">
     <div id="dictation-wrap">
-        <textarea id="dictationBox" placeholder="Tap mic to dictate..."></textarea>
+        <textarea id="dictationBox"></textarea>
+        <canvas id="waveform"></canvas>
     </div>
     <button class="copy-btn" id="copyBtn" aria-label="Copy to PC">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -477,15 +520,17 @@
 </div>
 
     <!-- JavaScript modules (load in dependency order) -->
-<script type="text/javascript" src="config.js?v=26"></script>
-    <script type="text/javascript" src="SettingsManager.js?v=26"></script>
-    <script type="text/javascript" src="UIStateManager.js?v=26"></script>
-    <script type="text/javascript" src="FullscreenManager.js?v=26"></script>
-    <script type="text/javascript" src="QuoteManager.js?v=26"></script>
-    <script type="text/javascript" src="UIManager.js?v=26"></script>
-    <script type="text/javascript" src="WebSocketClient.js?v=26"></script>
-    <script type="text/javascript" src="TouchHandler.js?v=26"></script>
-    <script type="text/javascript" src="VoiceHandler.js?v=26"></script>
-    <script type="text/javascript" src="trackpad.js?v=26"></script>
+<script type="text/javascript" src="config.js?v=28"></script>
+    <script type="text/javascript" src="SettingsManager.js?v=28"></script>
+    <script type="text/javascript" src="UIStateManager.js?v=28"></script>
+    <script type="text/javascript" src="FullscreenManager.js?v=28"></script>
+    <script type="text/javascript" src="QuoteManager.js?v=28"></script>
+    <script type="text/javascript" src="UIManager.js?v=28"></script>
+    <script type="text/javascript" src="WebSocketClient.js?v=28"></script>
+    <script type="text/javascript" src="WaveformRenderer.js?v=28"></script>
+    <script type="text/javascript" src="TouchHandler.js?v=28"></script>
+    <script type="text/javascript" src="WhisperEngine.js?v=28"></script>
+    <script type="text/javascript" src="VoiceHandler.js?v=28"></script>
+    <script type="text/javascript" src="trackpad.js?v=28"></script>
 </body>
 </html>

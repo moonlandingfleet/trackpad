@@ -54,7 +54,9 @@ class WebSocketClient {
         if (this.onError) this.onError(e);
       };
 
+      this.ws.binaryType = 'arraybuffer';
       this.ws.onmessage = (e) => {
+        if (typeof e.data !== 'string') return;
         try {
           const data = JSON.parse(e.data);
           if (this.onMessage) this.onMessage(data);

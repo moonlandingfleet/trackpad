@@ -43,15 +43,13 @@ const CONFIG = {
     RECONNECT_DELAY: 2000,   // Reconnect delay (ms)
   },
 
-  // Voice recognition
+  // Voice recognition (used by WhisperEngine)
   VOICE: {
     LANG_EN: 'en-US',
     LANG_ES: 'es-ES',
-    CONTINUOUS: true,
-    INTERIM_RESULTS: true,
-    MAX_ALTERNATIVES: 1,
-    SILENCE_TIMEOUT: 3000,
+    SILENCE_TIMEOUT: 15000,
     VOLUME_THRESHOLD: 10,
+    MAX_DURATION_MS: 180000,
   },
 
   // Quotes

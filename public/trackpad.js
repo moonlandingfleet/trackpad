@@ -4,8 +4,10 @@ class TrackpadApp {
         this.wsClient = null;
         this.voiceHandler = null;
         this.ui = null;
-        this.quoteRefreshInterval = null;
-        this._remoteLog = null;
+        this.waveformRenderer = null;
+    this.quoteRefreshInterval = null;
+    this._remoteLog = null;
+    this._pendingTranscription = null;
     }
 
     start() {
@@ -44,24 +46,36 @@ class TrackpadApp {
 
         this.touchHandler.attach(this.ui.elements.trackpad);
 
+        if (this.ui.elements.waveform) {
+            this.waveformRenderer = new WaveformRenderer(this.ui.elements.waveform);
+        }
+
         this.voiceHandler = new VoiceHandler({
             isSpanish: settings.isSpanish,
-            onResult: (text) => {
-                console.log('[APP]', 'onResult fired:', JSON.stringify(text));
-                this._log('[APP]', 'onResult:', text);
-                this.ui.setDictationText(text);
-            },
-            onInterimResult: (text) => {
-                this.ui.setInterimText(text);
-            },
+            wsClient: this.wsClient,
+      onResult: (text) => {
+        console.log('[APP]', 'onResult fired:', JSON.stringify(text));
+        this._log('[APP]', 'onResult:', text);
+        if (!this.voiceHandler.isListening) {
+          this.ui.setDictationText(text);
+        } else {
+          this._pendingTranscription = text;
+        }
+      },
             onStart: () => {
                 this._log('[VOICE]', 'onStart callback');
                 this.ui.setListeningStatus(true);
+                if (this.waveformRenderer) this.waveformRenderer.start();
             },
-            onEnd: () => {
-                this._log('[VOICE]', 'onEnd callback');
-                this.ui.setListeningStatus(false);
-            },
+      onEnd: () => {
+        this._log('[VOICE]', 'onEnd callback');
+        this.ui.setListeningStatus(false);
+        if (this.waveformRenderer) this.waveformRenderer.stop();
+        if (this._pendingTranscription) {
+          this.ui.setDictationText(this._pendingTranscription);
+          this._pendingTranscription = null;
+        }
+      },
             onError: (err) => {
                 this._log('[VOICE]', 'onError callback:', err);
                 console.error(CONFIG.LOG.VOICE_PREFIX, 'Error:', err);
@@ -69,8 +83,8 @@ class TrackpadApp {
             onListeningChange: (listening) => {
                 this.ui.setListeningStatus(listening);
             },
-            onVolumeUpdate: (vol) => {
-                this.ui.setAudioVolume(vol);
+            onFrequencyData: (data) => {
+                if (this.waveformRenderer) this.waveformRenderer.updateFrequencyData(data);
             },
         });
 
@@ -160,7 +174,19 @@ class TrackpadApp {
         }
     }
 
-    _handleServerMessage(msg) {
+  _handleServerMessage(msg) {
+    if (msg.type === 'whisper_result') {
+      this._log('[WHISPER]', 'Result:', msg.text || msg.error);
+      if (msg.text) {
+        if (!this.voiceHandler.isListening) {
+          this.ui.setDictationText(msg.text);
+        } else {
+          this._pendingTranscription = msg.text;
+        }
+      } else if (msg.error) {
+        console.error('[WHISPER]', 'Server error:', msg.error);
+            }
+        }
     }
 
     _startQuoteRefresh() {

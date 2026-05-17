@@ -31,10 +31,12 @@ class UIManager {
             reverseScrollToggle: document.getElementById('reverse-scroll-toggle'),
             spanishToggle: document.getElementById('spanish-toggle'),
             autohideBarToggle: document.getElementById('autohide-bar-toggle'),
+            waveform: document.getElementById('waveform'),
             sensitivitySensitive: document.getElementById('sensitivity-sensitive'),
             sensitivityNormal: document.getElementById('sensitivity-normal'),
             sensitivityPrecision: document.getElementById('sensitivity-precision'),
             fullscreenBtn: document.getElementById('fullscreenBtn'),
+      recTimer: document.getElementById('recTimer'),
         };
     }
 
@@ -103,14 +105,6 @@ class UIManager {
 
     setDictationText(text) {
         this.uiStateManager.setDictationText(text);
-    }
-
-    setInterimText(text) {
-        this.uiStateManager.setInterimText(text);
-    }
-
-    setAudioVolume(vol) {
-        this.uiStateManager.setAudioVolume(vol);
     }
 
     clearDictation() {
