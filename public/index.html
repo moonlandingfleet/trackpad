@@ -115,40 +115,49 @@
   box-shadow: 0 0 40px rgba(255, 255, 255, 0.4);
 }
 /* ============================================ COPY BUTTON ============================================ */
-        .copy-btn {
-            width: 44px;
-            height: 44px;
-            border-radius: 14px;
-            border: none;
-            background: rgba(255, 255, 255, 0.08);
-            color: #fff;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            flex-shrink: 0;
-            transition: all 0.2s;
-        }
+#bottom-bar.recording .copy-btn,
+#bottom-bar.recording .clear-btn {
+  opacity: 0;
+  pointer-events: none;
+  width: 0;
+  margin: 0;
+  overflow: hidden;
+  transition: opacity 0.2s, width 0.3s, margin 0.3s;
+}
+.copy-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  border: none;
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: opacity 0.2s, width 0.3s, margin 0.3s;
+}
         .copy-btn:active {
             transform: scale(0.95);
             background: rgba(255, 255, 255, 0.15);
         }
         /* ============================================ CLEAR BUTTON ============================================ */
-        .clear-btn {
-            width: 36px;
-            height: 36px;
-            border-radius: 12px;
-            border: none;
-            background: rgba(255, 255, 255, 0.05);
-            color: #fff;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            flex-shrink: 0;
-            transition: all 0.2s;
-            margin-left: 8px;
-        }
+.clear-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  border: none;
+  background: rgba(255, 255, 255, 0.05);
+  color: #fff;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: opacity 0.2s, width 0.3s, margin 0.3s;
+  margin-left: 8px;
+}
         .clear-btn:active {
             transform: scale(0.95);
             background: rgba(255, 255, 255, 0.15);
@@ -238,12 +247,12 @@
   border-radius: 16px;
   overflow: hidden;
   min-height: 48px;
-  max-height: 160px;
+  max-height: 320px;
   position: relative;
   transition: min-height 0.3s ease;
 }
 #dictation-wrap.has-text {
-  min-height: 80px;
+  min-height: 160px;
 }
 #waveform {
   position: absolute;
@@ -266,23 +275,29 @@
   resize: none;
   background: transparent;
   color: #fff;
-  padding: 14px;
+  padding: 10px 14px;
   font-size: 1.1rem;
   font-family: 'Inter', sans-serif;
   min-height: 24px;
-  max-height: 200px;
+  max-height: 320px;
   overflow-y: auto;
   line-height: 1.4;
   -webkit-overflow-scrolling: touch;
   position: relative;
   z-index: 2;
   visibility: visible;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+}
+#dictation-wrap.has-text #dictationBox {
+  min-height: 160px;
 }
 #dictation-wrap.recording #dictationBox {
   visibility: hidden;
 }
 #recTimer {
-  font-size: 0.7rem;
+  font-size: 0.85rem;
   font-family: 'Inter', sans-serif;
   font-weight: 500;
   font-variant-numeric: tabular-nums;

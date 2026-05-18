@@ -110,6 +110,10 @@ class UIStateManager {
   }
 
     _startRecTimer() {
+    if (this._recTimerInterval) {
+      clearInterval(this._recTimerInterval);
+      this._recTimerInterval = null;
+    }
     this._recStartTime = Date.now();
     const timer = this.elements.recTimer;
     if (!timer) return;
