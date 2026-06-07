@@ -1,5 +1,9 @@
 @echo off
 setlocal enabledelayedexpansion
+
+:: NVIDIA Riva API key for Whisper ASR
+set "NVIDIA_API_KEY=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"
+
 echo Starting USB Trackpad Server...
 
 :: 1. Force kill anything on port 3333

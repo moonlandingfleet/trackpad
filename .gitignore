@@ -4,3 +4,23 @@ obj/
 *.dll
 *.exe
 *.pdb
+
+# IDE
+.idea/
+
+# Temporary files
+__pycache__/
+*.wav
+*.cache
+debug/
+
+# Runtime files
+*.deps.json
+*.runtimeconfig.json
+
+# OS files
+nul
+
+# Local config
+start.bat
+public/chatrae.md
