@@ -22,6 +22,7 @@ namespace MouseController
         private const uint MOUSEEVENTF_RIGHTDOWN = 0x0008;
         private const uint MOUSEEVENTF_RIGHTUP = 0x0010;
         private const uint MOUSEEVENTF_WHEEL = 0x0800;
+        private const uint MOUSEEVENTF_HWHEEL = 0x1000; // Horizontal wheel tilt
         
         private const uint KEYEVENTF_KEYUP = 0x0002;
         private const byte VK_LWIN = 0x5B;
@@ -33,6 +34,7 @@ namespace MouseController
         private static double accumDx = 0;
         private static double accumDy = 0;
         private static double accumScroll = 0;
+        private static double accumHScroll = 0;
         // Using direct accumulators for minimal latency with subpixel precision
 
         static void Main(string[] args)
@@ -63,11 +65,43 @@ namespace MouseController
 
                         case "scroll":
                             int sdy = root.GetProperty("dy").GetInt32();
-                            accumScroll += sdy * SCROLL_SPEED;
-                            int scrollDelta = (int)accumScroll;
-                            accumScroll -= scrollDelta;
-                            if (scrollDelta != 0) {
-                                mouse_event(MOUSEEVENTF_WHEEL, 0, 0, (uint)(scrollDelta * -45), UIntPtr.Zero);
+                            bool control = false;
+                            if (root.TryGetProperty("control", out var ctrlEl))
+                                control = ctrlEl.GetBoolean();
+                            
+                            if (control)
+                            {
+                                // Ctrl+scroll = zoom; hold Ctrl key while scrolling
+                                keybd_event(0x11, 0, 0, UIntPtr.Zero); // VK_CONTROL down
+                                accumScroll += sdy * SCROLL_SPEED;
+                                int scrollDelta = (int)accumScroll;
+                                accumScroll -= scrollDelta;
+                                if (scrollDelta != 0)
+                                {
+                                    mouse_event(MOUSEEVENTF_WHEEL, 0, 0, (uint)(scrollDelta * -45), UIntPtr.Zero);
+                                }
+                                keybd_event(0x11, 0, KEYEVENTF_KEYUP, UIntPtr.Zero); // VK_CONTROL up
+                            }
+                            else
+                            {
+                                accumScroll += sdy * SCROLL_SPEED;
+                                int scrollDelta = (int)accumScroll;
+                                accumScroll -= scrollDelta;
+                                if (scrollDelta != 0)
+                                {
+                                    mouse_event(MOUSEEVENTF_WHEEL, 0, 0, (uint)(scrollDelta * -45), UIntPtr.Zero);
+                                }
+                            }
+                            break;
+
+                        case "hscroll":
+                            int hdx = root.GetProperty("dx").GetInt32();
+                            accumHScroll += hdx * SCROLL_SPEED;
+                            int hScrollDelta = (int)accumHScroll;
+                            accumHScroll -= hScrollDelta;
+                            if (hScrollDelta != 0)
+                            {
+                                mouse_event(MOUSEEVENTF_HWHEEL, 0, 0, (uint)(hScrollDelta * -45), UIntPtr.Zero);
                             }
                             break;
 

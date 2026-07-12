@@ -29,6 +29,8 @@ class UIManager {
             settingsPanel: document.getElementById('settings-panel'),
             scrollToggle: document.getElementById('scroll-toggle'),
             reverseScrollToggle: document.getElementById('reverse-scroll-toggle'),
+            horizontalScrollToggle: document.getElementById('horizontal-scroll-toggle'),
+            pinchZoomToggle: document.getElementById('pinch-zoom-toggle'),
             spanishToggle: document.getElementById('spanish-toggle'),
             autohideBarToggle: document.getElementById('autohide-bar-toggle'),
             waveform: document.getElementById('waveform'),
@@ -84,6 +86,8 @@ class UIManager {
 
         this.settingsManager.bindToggle(elements.scrollToggle, 'isScrollEnabled', this.onSettingChange);
         this.settingsManager.bindToggle(elements.reverseScrollToggle, 'isReverseScroll', this.onSettingChange);
+        this.settingsManager.bindToggle(elements.horizontalScrollToggle, 'isHorizontalScrollEnabled', this.onSettingChange);
+        this.settingsManager.bindToggle(elements.pinchZoomToggle, 'isPinchZoomEnabled', this.onSettingChange);
         this.settingsManager.bindToggle(elements.spanishToggle, 'isSpanish', this.onSettingChange);
         this.settingsManager.bindToggle(elements.autohideBarToggle, 'isAutoHideBar', this.onSettingChange);
 

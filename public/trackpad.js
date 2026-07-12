@@ -39,8 +39,18 @@ class TrackpadApp {
             sensitivityMultiplier: settings.sensitivity,
             scrollEnabled: settings.isScrollEnabled,
             reverseScroll: settings.isReverseScroll,
+            horizontalScrollEnabled: settings.isHorizontalScrollEnabled,
+            pinchZoomEnabled: settings.isPinchZoomEnabled,
             onMove: (dx, dy) => this.wsClient.send({ type: 'move', dx, dy }),
             onScroll: (dy) => this.wsClient.send({ type: 'scroll', dy }),
+            onHScroll: (dx) => this.wsClient.send({ type: 'hscroll', dx }),
+            onZoom: (delta) => {
+              // Pinch zoom: send Ctrl+scroll (works in browsers, image viewers, etc.)
+              const zoomSteps = Math.round(delta);
+              if (zoomSteps !== 0) {
+                this.wsClient.send({ type: 'scroll', dy: zoomSteps, control: true });
+              }
+            },
             onClick: (button) => this.wsClient.send({ type: 'click', button }),
         });
 
@@ -108,7 +118,7 @@ class TrackpadApp {
         console.log = function(...args) {
             origLog(...args);
             const msg = args.join(' ');
-            if (msg.indexOf('[VOICE]') !== -1 || msg.indexOf('[APP]') !== -1) {
+            if (msg.indexOf('[VOICE]') !== -1 || msg.indexOf('[APP]') !== -1 || msg.indexOf('[TH]') !== -1) {
                 self._log(...args);
             }
         };
@@ -155,10 +165,14 @@ class TrackpadApp {
             case 'sensitivity':
             case 'isScrollEnabled':
             case 'isReverseScroll':
+            case 'isHorizontalScrollEnabled':
+            case 'isPinchZoomEnabled':
                 this.touchHandler.updateSettings({
                     sensitivityMultiplier: settings.sensitivity,
                     scrollEnabled: settings.isScrollEnabled,
                     reverseScroll: settings.isReverseScroll,
+                    horizontalScrollEnabled: settings.isHorizontalScrollEnabled,
+                    pinchZoomEnabled: settings.isPinchZoomEnabled,
                 });
                 break;
 
