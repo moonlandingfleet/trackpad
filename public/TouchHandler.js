@@ -147,7 +147,7 @@ class TouchHandler {
                 this.onScroll(scrollDy);
             }
 
-            // Horizontal scroll
+            // Horizontal scroll (respects reverseScroll)
             const dx = currentX - this.lastTouchX;
             if (this.horizontalScrollEnabled && Math.abs(dx) > CONFIG.TOUCH.SCROLL_MIN && this.onHScroll) {
                 this.isHorizontalScrolling = true;
@@ -155,13 +155,14 @@ class TouchHandler {
                 this.onHScroll(scrollDx);
             }
 
-            // Pinch zoom
+            // Pinch zoom (respects reverseScroll)
             if (e.touches.length === 2 && this.pinchZoomEnabled && this.isPinching) {
                 const currentPinchDistance = this._getPinchDistance(e.touches[0], e.touches[1]);
                 const distanceDelta = currentPinchDistance - this.lastPinchDistance;
+                const scrollDelta = this.reverseScroll ? -distanceDelta : distanceDelta;
 
-                if (Math.abs(distanceDelta) > CONFIG.TOUCH.PINCH_MIN) {
-                    const zoomDelta = distanceDelta * CONFIG.TOUCH.ZOOM_SENSITIVITY;
+                if (Math.abs(scrollDelta) > CONFIG.TOUCH.PINCH_MIN) {
+                    const zoomDelta = scrollDelta * CONFIG.TOUCH.ZOOM_SENSITIVITY;
                     if (this.onZoom) {
                         this.onZoom(zoomDelta);
                     }

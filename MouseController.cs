@@ -101,7 +101,7 @@ namespace MouseController
                             accumHScroll -= hScrollDelta;
                             if (hScrollDelta != 0)
                             {
-                                mouse_event(MOUSEEVENTF_HWHEEL, 0, 0, (uint)(hScrollDelta * -45), UIntPtr.Zero);
+                                mouse_event(MOUSEEVENTF_HWHEEL, 0, 0, (uint)(hScrollDelta * 45), UIntPtr.Zero);
                             }
                             break;
 
