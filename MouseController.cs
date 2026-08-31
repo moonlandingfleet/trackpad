@@ -78,7 +78,7 @@ namespace MouseController
                                 accumScroll -= scrollDelta;
                                 if (scrollDelta != 0)
                                 {
-                                    mouse_event(MOUSEEVENTF_WHEEL, 0, 0, (uint)(scrollDelta * -45), UIntPtr.Zero);
+                                    mouse_event(MOUSEEVENTF_WHEEL, 0, 0, (uint)(scrollDelta * 45), UIntPtr.Zero);
                                 }
                                 keybd_event(0x11, 0, KEYEVENTF_KEYUP, UIntPtr.Zero); // VK_CONTROL up
                             }
@@ -89,7 +89,7 @@ namespace MouseController
                                 accumScroll -= scrollDelta;
                                 if (scrollDelta != 0)
                                 {
-                                    mouse_event(MOUSEEVENTF_WHEEL, 0, 0, (uint)(scrollDelta * -45), UIntPtr.Zero);
+                                    mouse_event(MOUSEEVENTF_WHEEL, 0, 0, (uint)(scrollDelta * 45), UIntPtr.Zero);
                                 }
                             }
                             break;
