@@ -130,7 +130,8 @@ class TrackpadApp {
             }
         };
 
-        console.log(CONFIG.LOG.APP_PREFIX, 'READY');
+        console.log(CONFIG.LOG.APP_PREFIX, 'READY — TouchHandler ' +
+            ((window.TouchHandler && window.TouchHandler.BUILD) || 'PRE-V39 (STALE CACHE!)'));
     }
 
     _log(...args) {

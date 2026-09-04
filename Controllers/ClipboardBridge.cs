@@ -38,19 +38,33 @@ namespace TrackpadBridge.Controllers
         public static void SetText(string text)
         {
             if (string.IsNullOrEmpty(text)) return;
-            for (int i = 0; i < 5; i++) { if (OpenClipboard(IntPtr.Zero)) break; Thread.Sleep(10); }
+
+            bool opened = false;
+            for (int i = 0; i < 5; i++)
+            {
+                if (OpenClipboard(IntPtr.Zero)) { opened = true; break; }
+                Thread.Sleep(10);
+            }
+            if (!opened) return; // never owned it — do not touch
+
+            IntPtr hMem = IntPtr.Zero;
             try
             {
+                // Must empty before setting, but only now that we own the clipboard.
                 EmptyClipboard();
                 byte[] bytes = Encoding.Unicode.GetBytes(text + "\0");
-                IntPtr hMem = GlobalAlloc(GMEM_MOVEABLE, (UIntPtr)bytes.Length);
+                hMem = GlobalAlloc(GMEM_MOVEABLE, (UIntPtr)bytes.Length);
+                if (hMem == IntPtr.Zero) return; // allocation failed
+
                 IntPtr pMem = GlobalLock(hMem);
-                if (pMem != IntPtr.Zero)
-                {
-                    Marshal.Copy(bytes, 0, pMem, bytes.Length);
-                    GlobalUnlock(hMem);
-                    SetClipboardData(CF_UNICODETEXT, hMem);
-                }
+                if (pMem == IntPtr.Zero) { GlobalFree(hMem); return; }
+
+                Marshal.Copy(bytes, 0, pMem, bytes.Length);
+                GlobalUnlock(hMem);
+
+                // On success, ownership transfers to the system — do NOT GlobalFree.
+                if (SetClipboardData(CF_UNICODETEXT, hMem) == IntPtr.Zero)
+                    GlobalFree(hMem);
             }
             finally { CloseClipboard(); }
         }

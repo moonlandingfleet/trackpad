@@ -42,13 +42,17 @@ namespace MouseController
             Console.WriteLine("MouseController started - JSON Protocol active");
             while (true)
             {
-                string line = Console.ReadLine();
-                if (string.IsNullOrEmpty(line)) continue;
+                string? line = Console.ReadLine();
+                // ReadLine() returns null at EOF (parent process closed stdin) and
+                // "" for a blank line. Conflating them busy-spins at 100% CPU once
+                // the parent exits, because null is returned immediately forever.
+                if (line == null) break;
+                if (line.Length == 0) continue;
                 try
                 {
                     using var doc = JsonDocument.Parse(line);
                     var root = doc.RootElement;
-                    string type = root.GetProperty("type").GetString().ToLower();
+                    string type = Str(root, "type").ToLower();
 
                     switch (type)
                     {
@@ -59,7 +63,7 @@ namespace MouseController
                             break;
 
                         case "click":
-                            string button = root.GetProperty("button").GetString().ToLower();
+                            string button = Str(root, "button").ToLower();
                             Click(button == "left" ? MouseButtons.Left : MouseButtons.Right);
                             break;
 
@@ -68,28 +72,23 @@ namespace MouseController
                             bool control = false;
                             if (root.TryGetProperty("control", out var ctrlEl))
                                 control = ctrlEl.GetBoolean();
-                            
-                            if (control)
+
+                            accumScroll += sdy * SCROLL_SPEED;
+                            int scrollDelta = (int)accumScroll;
+                            accumScroll -= scrollDelta;
+                            if (scrollDelta != 0)
                             {
-                                // Ctrl+scroll = zoom; hold Ctrl key while scrolling
-                                keybd_event(0x11, 0, 0, UIntPtr.Zero); // VK_CONTROL down
-                                accumScroll += sdy * SCROLL_SPEED;
-                                int scrollDelta = (int)accumScroll;
-                                accumScroll -= scrollDelta;
-                                if (scrollDelta != 0)
+                                // Ctrl+scroll = zoom (pinch gestures arrive this way).
+                                // try/finally guarantees Ctrl is released even if the
+                                // injection throws — otherwise Windows keeps Ctrl "held".
+                                if (control) keybd_event(0x11, 0, 0, UIntPtr.Zero); // VK_CONTROL down
+                                try
                                 {
                                     mouse_event(MOUSEEVENTF_WHEEL, 0, 0, (uint)(scrollDelta * 45), UIntPtr.Zero);
                                 }
-                                keybd_event(0x11, 0, KEYEVENTF_KEYUP, UIntPtr.Zero); // VK_CONTROL up
-                            }
-                            else
-                            {
-                                accumScroll += sdy * SCROLL_SPEED;
-                                int scrollDelta = (int)accumScroll;
-                                accumScroll -= scrollDelta;
-                                if (scrollDelta != 0)
+                                finally
                                 {
-                                    mouse_event(MOUSEEVENTF_WHEEL, 0, 0, (uint)(scrollDelta * 45), UIntPtr.Zero);
+                                    if (control) keybd_event(0x11, 0, KEYEVENTF_KEYUP, UIntPtr.Zero); // VK_CONTROL up
                                 }
                             }
                             break;
@@ -106,23 +105,23 @@ namespace MouseController
                             break;
 
                         case "system":
-                            string sysCmd = root.GetProperty("command").GetString().ToLower();
+                            string sysCmd = Str(root, "command").ToLower();
                             VoiceCommandRegistry.ExecuteSystem(sysCmd);
                             break;
 
                         case "key":
                             var keys = new List<string>();
-                            foreach (var k in root.GetProperty("keys").EnumerateArray()) keys.Add(k.GetString());
+                            foreach (var k in root.GetProperty("keys").EnumerateArray()) keys.Add(k.GetString() ?? "");
                             KeyboardController.SendCombo(keys);
                             break;
 
                          case "text":
-                              KeyboardController.SendText(root.GetProperty("text").GetString());
+                              KeyboardController.SendText(Str(root, "text"));
                               break;
 
                         case "voice":
-                            string intent = root.GetProperty("intent").GetString().ToLower();
-                            string text = root.GetProperty("text").GetString();
+                            string intent = Str(root, "intent").ToLower();
+                            string text = Str(root, "text");
                             if (intent == "dictate")
                             {
                                 KeyboardController.SendText(text);
@@ -139,16 +138,16 @@ namespace MouseController
                             break;
 
 case "clipboard":
-                              string action = root.GetProperty("action").GetString().ToLower();
+                              string action = Str(root, "action").ToLower();
                               if (action == "inject") {
-                                  ClipboardBridge.SetText(root.GetProperty("content").GetString());
+                                  ClipboardBridge.SetText(Str(root, "content"));
                                   Thread.Sleep(50);
                                   KeyboardController.SendCombo(new List<string> { "LControlKey", "V" });
                               }
                               break;
 
                         case "command":
-                            string app = root.GetProperty("target").GetString();
+                            string app = Str(root, "target");
                             if (VoiceCommandRegistry.IsSafeLaunch("launch " + app))
                             {
                                 CommandExecutor.Launch(app);
@@ -190,5 +189,11 @@ case "clipboard":
             Thread.Sleep(10);
             mouse_event(up, 0, 0, 0, UIntPtr.Zero);
         }
+
+        // JsonElement.GetString() returns null for non-string JSON values, and
+        // GetProperty() throws when a field is missing. Str() collapses both
+        // cases to "" so the router below has one safe, non-null accessor.
+        static string Str(JsonElement root, string prop) =>
+            root.TryGetProperty(prop, out var el) ? el.GetString() ?? "" : "";
     }
 }

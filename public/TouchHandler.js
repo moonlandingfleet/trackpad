@@ -25,6 +25,9 @@ class TouchHandler {
         this.isScrolling = false;
         this.isHorizontalScrolling = false;
         this.isPinching = false;
+        // Axis lock: 'v' | 'h' | null — committed on first significant move,
+        // held for the whole gesture so the two axes never scroll together.
+        this._scrollAxis = null;
         this.lastTouchCount = 0;
         this.initialPinchDistance = 0;
         this.lastPinchDistance = 0;
@@ -85,6 +88,7 @@ class TouchHandler {
             this.isScrolling = false;
             this.isHorizontalScrolling = false;
             this.isPinching = false;
+            this._scrollAxis = null;
 
         } else if (e.touches.length === 2 && this.scrollEnabled) {
             this.lastTouchX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
@@ -93,6 +97,7 @@ class TouchHandler {
             this.isTap = true;
             this.isScrolling = false;
             this.isHorizontalScrolling = false;
+            this._scrollAxis = null;
 
             if (this.pinchZoomEnabled) {
                 this.initialPinchDistance = this._getPinchDistance(e.touches[0], e.touches[1]);
@@ -139,18 +144,37 @@ class TouchHandler {
                 ? (e.touches[0].clientY + e.touches[1].clientY) / 2
                 : e.touches[0].clientY;
 
-            // Vertical scroll
             const dy = currentY - this.lastTouchY;
-            if (Math.abs(dy) > CONFIG.TOUCH.SCROLL_MIN && this.onScroll) {
+            const dx = currentX - this.lastTouchX;
+
+            // Axis lock: commit to the dominant direction on the first
+            // significant move; the other axis stays off for this gesture.
+            if (!this._scrollAxis) {
+                const vIntent = Math.abs(dy) > CONFIG.TOUCH.SCROLL_MIN;
+                const hIntent = this.horizontalScrollEnabled &&
+                                Math.abs(dx) > CONFIG.TOUCH.SCROLL_MIN;
+                if (vIntent || hIntent) {
+                    this._scrollAxis =
+                        (hIntent && Math.abs(dx) > Math.abs(dy)) ? 'h' : 'v';
+                }
+            }
+
+            if (this._scrollAxis === 'v' &&
+                Math.abs(dy) > CONFIG.TOUCH.SCROLL_MIN && this.onScroll) {
                 this.isScrolling = true;
-                const scrollDy = this.reverseScroll ? -Math.round(dy) : Math.round(dy);
+                // Default (reverse off) = traditional wheel: drag down sends a
+                // negative WHEEL delta → page scrolls down. Reverse on =
+                // natural: content follows the fingers.
+                const scrollDy = this.reverseScroll ? Math.round(dy) : -Math.round(dy);
                 this.onScroll(scrollDy);
             }
 
-            // Horizontal scroll (respects reverseScroll)
-            const dx = currentX - this.lastTouchX;
-            if (this.horizontalScrollEnabled && Math.abs(dx) > CONFIG.TOUCH.SCROLL_MIN && this.onHScroll) {
+            if (this._scrollAxis === 'h' && this.horizontalScrollEnabled &&
+                Math.abs(dx) > CONFIG.TOUCH.SCROLL_MIN && this.onHScroll) {
                 this.isHorizontalScrolling = true;
+                // Default (reverse off) = traditional: drag right sends a positive
+                // HWHEEL delta → viewport scrolls right. Reverse on = natural:
+                // content follows the fingers.
                 const scrollDx = this.reverseScroll ? -Math.round(dx) : Math.round(dx);
                 this.onHScroll(scrollDx);
             }
@@ -184,6 +208,7 @@ class TouchHandler {
             this.isScrolling = false;
             this.isHorizontalScrolling = false;
             this.isPinching = false;
+            this._scrollAxis = null;
             this.lastTouchCount = 0;
             return;
         }
@@ -197,9 +222,12 @@ class TouchHandler {
         this.isScrolling = false;
         this.isHorizontalScrolling = false;
         this.isPinching = false;
+        this._scrollAxis = null;
         this.lastTouchCount = 0;
     }
 }
+
+TouchHandler.BUILD = 'v39';
 
 if (typeof window !== 'undefined') {
     window.TouchHandler = TouchHandler;

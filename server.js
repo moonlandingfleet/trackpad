@@ -18,7 +18,14 @@ const log = {
   warn: (...args) => console.warn('[WARN]', ...args),
 };
 
-const pythonCmd = _detectPython();
+let pythonCmd = null;
+
+// Detection can stall up to 30s (three candidates × 10s execSync timeout),
+// so it runs lazily on the first transcription request instead of at startup.
+function getPythonCmd() {
+  if (!pythonCmd) pythonCmd = _detectPython();
+  return pythonCmd;
+}
 
 function _detectPython() {
   for (const cmd of ['python', 'python3', 'py']) {
@@ -32,20 +39,38 @@ function _detectPython() {
   return 'python';
 }
 
+let mouseRestartDelay = 1000;
+let shuttingDown = false;
+
 function spawnMouseController() {
   log.info('Starting MouseController at', exePath);
+  const startedAt = Date.now();
+  let respawnScheduled = false;
   mouseProcess = spawn(exePath, [], {
     stdio: ['pipe', 'inherit', 'inherit'],
     windowsVerbatimArguments: true,
   });
 
+  const scheduleRespawn = (why) => {
+    if (shuttingDown || respawnScheduled) return;
+    respawnScheduled = true;
+    // Exponential backoff (1s → 30s max): a permanently broken exe must not
+    // spawn-loop once per second forever. A run that lasted >10s is healthy
+    // and resets the delay.
+    const delay = mouseRestartDelay;
+    mouseRestartDelay = Math.min(mouseRestartDelay * 2, 30000);
+    log.info(`${why} Restarting in ${delay / 1000}s...`);
+    setTimeout(spawnMouseController, delay);
+  };
+
   mouseProcess.on('error', (err) => {
     log.error('Failed to start MouseController:', err.message);
+    scheduleRespawn('');
   });
 
   mouseProcess.on('exit', (code) => {
-    log.info(`MouseController exited (code ${code}). Restarting in 1s...`);
-    setTimeout(spawnMouseController, 1000);
+    if (Date.now() - startedAt > 10000) mouseRestartDelay = 1000;
+    scheduleRespawn(`MouseController exited (code ${code}).`);
   });
 }
 
@@ -62,6 +87,9 @@ function sendToMouse(obj) {
   }
 }
 
+// Start input immediately — must not wait on anything else at boot.
+spawnMouseController();
+
 function handleWhisperTranscribe(ws, audioBuffer, lang) {
   const apiKey = process.env.NVIDIA_API_KEY || '';
   if (!apiKey) {
@@ -74,7 +102,7 @@ function handleWhisperTranscribe(ws, audioBuffer, lang) {
 function _transcribeWithRetry(ws, audioBuffer, lang, apiKey, attempt) {
   const pythonScript = path.join(__dirname, 'whisper_transcribe.py');
 
-  const child = spawn(pythonCmd, [pythonScript, '-', lang], {
+  const child = spawn(getPythonCmd(), [pythonScript, '-', lang], {
     env: { ...process.env, NVIDIA_API_KEY: apiKey },
     stdio: ['pipe', 'pipe', 'pipe'],
   });
@@ -274,7 +302,9 @@ setTimeout(startAdbWatcher, 5000);
 
 // --- Start server ---
 const PORT = 3333;
-server.listen(PORT, '0.0.0.0', () => {
+// USB-only design: the tablet reaches us via `adb reverse` → PC loopback,
+// so bind to 127.0.0.1 and stay invisible to the LAN.
+server.listen(PORT, '127.0.0.1', () => {
   const hasKey = !!process.env.NVIDIA_API_KEY;
   console.log(`
 =========================================
@@ -286,17 +316,15 @@ USB TRACKPAD SERVER RUNNING
 4. Open http://localhost:3333 on tablet browser.
 -----------------------------------------
 Whisper ASR: ${hasKey ? 'NVIDIA_API_KEY set ✓' : 'NVIDIA_API_KEY not set (browser ASR only)'}
-Python:      ${pythonCmd}
+Python:      ${pythonCmd || 'lazy (detected on first transcription)'}
 =========================================
 `);
 });
 
-// Start mouse controller subprocess
-spawnMouseController();
-
 // Graceful shutdown
 process.on('SIGINT', () => {
   log.info('Shutting down...');
+  shuttingDown = true;
   if (mouseProcess) mouseProcess.kill();
   process.exit(0);
 });

@@ -61,6 +61,7 @@ class WhisperEngine {
       this.isListening = true;
       this._vadHasSpeech = false;
       this._vadSilenceStart = 0;
+      this._vadSpeechCount = 0;
 
       let workletLoaded = false;
 
