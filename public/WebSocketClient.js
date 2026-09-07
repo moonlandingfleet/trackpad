@@ -80,6 +80,7 @@ class WebSocketClient {
     }
 
     try {
+      obj._t = Date.now(); // latency stamp; server measures arrival delta
       this.ws.send(JSON.stringify(obj));
       return true;
     } catch (e) {

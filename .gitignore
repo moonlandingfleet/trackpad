@@ -24,3 +24,16 @@ nul
 # Local config
 start.bat
 public/chatrae.md
+
+logs/
+
+# Runtime telemetry data
+events.jsonl
+*.old.jsonl
+perf-log.jsonl
+e2e.log
+daily/
+
+# Tool caches / local state
+.commandcode/
+.ruff_cache/

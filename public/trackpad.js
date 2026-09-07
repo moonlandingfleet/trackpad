@@ -24,6 +24,7 @@ class TrackpadApp {
             onOpen: () => {
                 this.ui.setConnectionStatus(true);
                 this._remoteLog = (...args) => this.wsClient.remoteLog(...args);
+                if (window.ErrorReporter) ErrorReporter.attach(this.wsClient);
                 this._remoteLog('[APP]', 'WebSocket connected — remote logging active');
             },
             onClose: () => {

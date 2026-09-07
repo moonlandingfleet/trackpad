@@ -5,18 +5,51 @@ const path = require('path');
 const fs = require('fs');
 const os = require('os');
 const { spawn, execFile, execSync } = require('child_process');
+const perf = require('./perf');
+const analytics = require('./analytics');
 
 const exePath = path.join(__dirname, 'MouseController.exe');
 let mouseProcess = null;
 
+// --- Persistent file logging ---
+// Console output disappears when the terminal closes, so everything is also
+// teed to logs/server-YYYY-MM-DD.log. Closing the window mid-run now still
+// leaves a full record of what happened (crashes, disconnects, errors).
+const LOG_DIR = path.join(__dirname, 'logs');
+try { fs.mkdirSync(LOG_DIR, { recursive: true }); } catch (_) {}
+const LOG_FILE = path.join(LOG_DIR, `server-${new Date().toISOString().slice(0, 10)}.log`);
+const logStream = fs.createWriteStream(LOG_FILE, { flags: 'a' });
+
+function _stamp() { return new Date().toISOString(); }
+function _line(level, args) {
+  const line = `${_stamp()} ${level} ` + args.map((a) => (a instanceof Error ? a.stack : typeof a === 'object' ? JSON.stringify(a) : String(a))).join(' ') + '\n';
+  try { logStream.write(line); } catch (_) {}
+}
+
 const log = {
-  info: (...args) => console.log('[INFO]', ...args),
+  info: (...args) => { _line('INFO', args); console.log('[INFO]', ...args); },
   debug: (...args) => {
+    _line('DEBUG', args);
     if (process.env.DEBUG) console.log('[DEBUG]', ...args);
   },
-  error: (...args) => console.error('[ERROR]', ...args),
-  warn: (...args) => console.warn('[WARN]', ...args),
+  error: (...args) => { _line('ERROR', args); console.error('[ERROR]', ...args); },
+  warn: (...args) => { _line('WARN', args); console.warn('[WARN]', ...args); },
 };
+
+// Never die silently — a crash mid-session writes the stack to the log file
+// and to analytics before exiting.
+process.on('uncaughtException', (err) => {
+  _line('FATAL', ['uncaughtException:', err.stack || err]);
+  console.error('[FATAL]', err);
+  try { analytics.reportError('server', `uncaughtException: ${err.message}`, { stack: (err.stack || '').slice(0, 2000) }); } catch (_) {}
+});
+process.on('unhandledRejection', (reason) => {
+  _line('ERROR', ['unhandledRejection:', reason && reason.stack ? reason.stack : reason]);
+  console.error('[ERROR] Unhandled rejection:', reason);
+  try { analytics.reportError('server', `unhandledRejection: ${reason && reason.message ? reason.message : reason}`); } catch (_) {}
+});
+log.stream = logStream;
+log.file = LOG_FILE;
 
 let pythonCmd = null;
 
@@ -42,13 +75,20 @@ function _detectPython() {
 let mouseRestartDelay = 1000;
 let shuttingDown = false;
 
+let mouseStderrRing = ''; // last ~4KB of MouseController stderr, attached to crash events
+
 function spawnMouseController() {
   log.info('Starting MouseController at', exePath);
   const startedAt = Date.now();
   let respawnScheduled = false;
   mouseProcess = spawn(exePath, [], {
-    stdio: ['pipe', 'inherit', 'inherit'],
+    stdio: ['pipe', 'inherit', 'pipe'],
     windowsVerbatimArguments: true,
+  });
+  mouseStderrRing = '';
+  mouseProcess.stderr.on('data', (chunk) => {
+    process.stderr.write(chunk);
+    mouseStderrRing = (mouseStderrRing + chunk.toString()).slice(-4096);
   });
 
   const scheduleRespawn = (why) => {
@@ -69,9 +109,19 @@ function spawnMouseController() {
   });
 
   mouseProcess.on('exit', (code) => {
+    perf.gauges.mouseRunning = false;
+    perf.onMouseRestart();
+    analytics.event('mouse_exit', { code, uptimeMs: Date.now() - startedAt });
+    if (!shuttingDown) {
+      analytics.reportError('mouse', `MouseController exited (code ${code})`, {
+        uptimeMs: Date.now() - startedAt,
+        stderrTail: mouseStderrRing.slice(-1000),
+      });
+    }
     if (Date.now() - startedAt > 10000) mouseRestartDelay = 1000;
     scheduleRespawn(`MouseController exited (code ${code}).`);
   });
+  perf.gauges.mouseRunning = true;
 }
 
 function sendToMouse(obj) {
@@ -84,11 +134,20 @@ function sendToMouse(obj) {
     mouseProcess.stdin.write(JSON.stringify(obj) + '\n');
   } catch (e) {
     log.error('Failed to write to MouseController stdin:', e.message);
+    perf.onMouseStdinError();
   }
 }
 
 // Start input immediately — must not wait on anything else at boot.
+// rebuildRollups() first so knowledge survives crashes and missed days.
+logStream.write(`\n===== SERVER SESSION START ${new Date().toISOString()} (PID ${process.pid}) =====\n`);
+log.info(`Log file: ${LOG_FILE}`);
+const rebuilt = analytics.rebuildRollups();
+if (rebuilt) log.info(`Analytics: rebuilt ${rebuilt} daily rollup(s)`);
+analytics.event('server_start');
 spawnMouseController();
+perf.start();
+analytics.start();
 
 function handleWhisperTranscribe(ws, audioBuffer, lang) {
   const apiKey = process.env.NVIDIA_API_KEY || '';
@@ -96,10 +155,11 @@ function handleWhisperTranscribe(ws, audioBuffer, lang) {
     ws.send(JSON.stringify({ type: 'whisper_result', error: 'NVIDIA_API_KEY not set on server' }));
     return;
   }
-  _transcribeWithRetry(ws, audioBuffer, lang, apiKey, 0);
+  const t0 = perf.transcriptionStart();
+  _transcribeWithRetry(ws, audioBuffer, lang, apiKey, 0, t0);
 }
 
-function _transcribeWithRetry(ws, audioBuffer, lang, apiKey, attempt) {
+function _transcribeWithRetry(ws, audioBuffer, lang, apiKey, attempt, t0) {
   const pythonScript = path.join(__dirname, 'whisper_transcribe.py');
 
   const child = spawn(getPythonCmd(), [pythonScript, '-', lang], {
@@ -141,9 +201,11 @@ function _transcribeWithRetry(ws, audioBuffer, lang, apiKey, attempt) {
       const isRetryable = errMsg.includes('502') || errMsg.includes('UNAVAILABLE') || errMsg.includes('503');
       if (isRetryable && attempt < 2) {
         log.info(`Whisper API error (attempt ${attempt + 1}), retrying in 1s...`);
-        setTimeout(() => _transcribeWithRetry(ws, audioBuffer, lang, apiKey, attempt + 1), 1000);
+        setTimeout(() => _transcribeWithRetry(ws, audioBuffer, lang, apiKey, attempt + 1, t0), 1000);
         return;
       }
+      perf.transcriptionEnd(t0, { bytes: audioBuffer.length, ok: false, retried: attempt > 0 });
+      analytics.reportError('transcription', errMsg, { attempt, bytes: audioBuffer.length, lang });
       ws.send(JSON.stringify({ type: 'whisper_result', error: errMsg }));
       return;
     }
@@ -151,11 +213,16 @@ function _transcribeWithRetry(ws, audioBuffer, lang, apiKey, attempt) {
     try {
       const result = JSON.parse(stdout.trim());
       if (result.error) {
+        perf.transcriptionEnd(t0, { bytes: audioBuffer.length, ok: false, retried: attempt > 0 });
         ws.send(JSON.stringify({ type: 'whisper_result', error: result.error }));
       } else {
+        const ms = perf.transcriptionEnd(t0, { bytes: audioBuffer.length, ok: true, retried: attempt > 0 });
+        analytics.feature('dictation');
+        log.info(`Transcription done in ${ms.toFixed(0)}ms`);
         ws.send(JSON.stringify({ type: 'whisper_result', text: result.text }));
       }
     } catch (e) {
+      perf.transcriptionEnd(t0, { bytes: audioBuffer.length, ok: false, retried: attempt > 0 });
       ws.send(JSON.stringify({ type: 'whisper_result', error: 'Failed to parse transcription' }));
     }
   });
@@ -165,9 +232,10 @@ function _transcribeWithRetry(ws, audioBuffer, lang, apiKey, attempt) {
     const isRetryable = err.message.includes('ENOENT');
     if (isRetryable && attempt < 2) {
       log.info(`Python spawn error (attempt ${attempt + 1}), retrying...`);
-      setTimeout(() => _transcribeWithRetry(ws, audioBuffer, lang, apiKey, attempt + 1), 1000);
+      setTimeout(() => _transcribeWithRetry(ws, audioBuffer, lang, apiKey, attempt + 1, t0), 1000);
       return;
     }
+    perf.transcriptionEnd(t0, { bytes: audioBuffer.length, ok: false, retried: attempt > 0 });
     ws.send(JSON.stringify({ type: 'whisper_result', error: err.message }));
   });
 }
@@ -212,12 +280,39 @@ app.get('/health', (req, res) => {
   res.json({ status: mouseProcess && !mouseProcess.killed ? 'ok' : 'starting' });
 });
 
+// --- Performance endpoints ---
+app.get('/perf', (req, res) => {
+  res.json(perf.snapshot());
+});
+
+app.get('/perf/report', (req, res) => {
+  res.json({
+    current: perf.snapshot(),
+    history: perf.readHistory(Number(req.query.limit) || 60),
+    suggestions: perf.suggestions(),
+    trends: analytics.report(),
+  });
+});
+
+app.get('/errors', (req, res) => {
+  res.json({ recent: analytics.recentErrors(Number(req.query.limit) || 20) });
+});
+
+app.get('/analytics', (req, res) => {
+  res.json({ trends: analytics.trends(Number(req.query.days) || 14), report: analytics.report() });
+});
+
 server.on('upgrade', (request, socket, head) => {
   log.debug(`WebSocket upgrade from ${request.connection.remoteAddress}`);
 });
 
+let sessionSeq = 0;
+
 wss.on('connection', (ws, req) => {
   log.info(`Tablet connected from ${req.connection.remoteAddress}`);
+  perf.onConnect();
+  const sessionId = ++sessionSeq;
+  analytics.event('session_start', { sessionId, ip: req.connection.remoteAddress });
 
   ws.on('message', (message) => {
     let msgStr = null;
@@ -226,8 +321,20 @@ wss.on('connection', (ws, req) => {
     if (msgStr) {
       try {
         const data = JSON.parse(msgStr);
+        perf.message(data.type || 'unknown', message.length);
+        // Client stamps _t (tablet epoch ms) on sends; tablet/PC clock skew is
+        // a per-session constant, so deltas and trends remain meaningful.
+        if (data._t) analytics.latency(Date.now() - data._t);
+        if (data.type) analytics.feature(data.type);
         if (data.type === 'log') {
           console.log('[BROWSER]', ...data.args);
+          return;
+        }
+        if (data.type === 'client_error') {
+          analytics.reportError('client', data.message, {
+            stack: (data.stack || '').slice(0, 2000),
+            context: data.context,
+          });
           return;
         }
         if (data.type === 'whisper_transcribe') {
@@ -244,15 +351,21 @@ wss.on('connection', (ws, req) => {
 
     const parsed = _parseBinaryAudioFrame(message);
     if (parsed) {
+      perf.message('whisper_transcribe_bin', message.length);
       log.info('Received binary audio frame, size:', (parsed.audio.length / 1024).toFixed(0), 'KB');
       handleWhisperTranscribe(ws, parsed.audio, parsed.language);
       return;
     }
+    perf.unparseable(message.length);
     log.debug('Received unrecognized frame');
+    if (perf.counters.unparseableFrames % 25 === 1) // throttle: log 1st, 26th, 51st...
+      analytics.reportError('protocol', `Unparseable WS frame (${message.length} bytes)`);
   });
 
   ws.on('close', () => {
     log.info('Tablet disconnected');
+    perf.onDisconnect();
+    analytics.event('session_end', { sessionId });
   });
 
   ws.on('error', (e) => {
@@ -301,7 +414,7 @@ function startAdbWatcher() {
 setTimeout(startAdbWatcher, 5000);
 
 // --- Start server ---
-const PORT = 3333;
+const PORT = Number(process.env.PORT) || 3333;
 // USB-only design: the tablet reaches us via `adb reverse` → PC loopback,
 // so bind to 127.0.0.1 and stay invisible to the LAN.
 server.listen(PORT, '127.0.0.1', () => {
@@ -312,6 +425,7 @@ USB TRACKPAD SERVER RUNNING
 =========================================
 1. Connect tablet via USB.
 2. Enable USB Debugging.
+Log: ${LOG_FILE}
 3. Run: adb reverse tcp:3333 tcp:3333
 4. Open http://localhost:3333 on tablet browser.
 -----------------------------------------
@@ -321,10 +435,14 @@ Python:      ${pythonCmd || 'lazy (detected on first transcription)'}
 `);
 });
 
-// Graceful shutdown
+// Graceful shutdown — note it in the log so later review can tell a clean
+// stop (this line present) from an abrupt kill/terminal close (line absent).
 process.on('SIGINT', () => {
-  log.info('Shutting down...');
+  log.info('Shutting down (SIGINT, clean stop)...');
+  analytics.event('server_stop');
+  analytics.rebuildRollups();
   shuttingDown = true;
   if (mouseProcess) mouseProcess.kill();
-  process.exit(0);
+  logStream.end(() => process.exit(0));
+  setTimeout(() => process.exit(0), 1500).unref();
 });
