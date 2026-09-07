@@ -90,6 +90,11 @@ function spawnMouseController() {
     process.stderr.write(chunk);
     mouseStderrRing = (mouseStderrRing + chunk.toString()).slice(-4096);
   });
+  // An input message can race into the pipe after the exe dies (EPIPE);
+  // without a handler that surfaces as an uncaughtException.
+  mouseProcess.stdin.on('error', (e) => {
+    log.debug(`MouseController stdin error (respawn race): ${e.message}`);
+  });
 
   const scheduleRespawn = (why) => {
     if (shuttingDown || respawnScheduled) return;
