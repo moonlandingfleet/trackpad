@@ -50,6 +50,10 @@ class TouchHandler {
         trackpadElement.addEventListener('touchstart', this.handleTouchStart, { passive: false });
         trackpadElement.addEventListener('touchmove', this.handleTouchMove, { passive: false });
         trackpadElement.addEventListener('touchend', this.handleTouchEnd, { passive: false });
+        // Long-press must never open a context/selection menu on the pad —
+        // it swallows the touchmove stream and the cursor feels stuck.
+        this._preventContextMenu = (e) => e.preventDefault();
+        trackpadElement.addEventListener('contextmenu', this._preventContextMenu);
     }
 
     detach(trackpadElement) {
@@ -57,6 +61,10 @@ class TouchHandler {
         trackpadElement.removeEventListener('touchstart', this.handleTouchStart);
         trackpadElement.removeEventListener('touchmove', this.handleTouchMove);
         trackpadElement.removeEventListener('touchend', this.handleTouchEnd);
+        if (this._preventContextMenu) {
+            trackpadElement.removeEventListener('contextmenu', this._preventContextMenu);
+            this._preventContextMenu = null;
+        }
     }
 
     static isInteractiveTarget(target) {
@@ -127,10 +135,11 @@ class TouchHandler {
                 }
                 const speed = CONFIG.SENSITIVITY[this.sensitivityMultiplier] || CONFIG.SENSITIVITY.normal;
                 if (this.onMove) {
-                    this.onMove(
-                        Math.round(dx * speed),
-                        Math.round(dy * speed)
-                    );
+                    // Send subpixel deltas as-is: MouseController keeps a
+                    // fractional accumulator and fires when it reaches a
+                    // whole pixel. Rounding here would zero out slow
+                    // movement (precision mode: 1.3px * 0.875 → 0 every event).
+                    this.onMove(dx * speed, dy * speed);
                 }
             }
 
@@ -227,7 +236,7 @@ class TouchHandler {
     }
 }
 
-TouchHandler.BUILD = 'v39';
+TouchHandler.BUILD = 'v40';
 
 if (typeof window !== 'undefined') {
     window.TouchHandler = TouchHandler;

@@ -27,6 +27,8 @@
             font-family: 'Inter', sans-serif;
             overflow: hidden;
             touch-action: none;
+            -webkit-user-select: none;
+            user-select: none;
         }
         /* ============================================ TRACKPAD AREA ============================================ */
         #trackpad {
@@ -197,7 +199,9 @@
         /* ============================================ QUOTE DISPLAY (CENTER - PROFESSIONAL) ============================================ */
         #quote-display {
             position: absolute;
-            top: 50%;
+            /* Upper third — the center of the pad is the primary touch zone
+               for cursor/scroll gestures, so the quote stays out of it. */
+            top: 28%;
             left: 50%;
             transform: translate(-50%, -50%);
             width: 85%;
@@ -291,6 +295,10 @@
   width: 100%;
   height: 100%;
   box-sizing: border-box;
+  /* body disables selection to stop long-press grabs on the pad; the
+     dictation textarea must stay selectable/editable. */
+  -webkit-user-select: text;
+  user-select: text;
 }
 #dictation-wrap.has-text #dictationBox {
   min-height: 160px;
@@ -554,7 +562,7 @@
 </div>
 
     <!-- JavaScript modules (load in dependency order) -->
-    <script type="text/javascript" src="config.js?v=30"></script>
+    <script type="text/javascript" src="config.js?v=31"></script>
     <script type="text/javascript" src="SettingsManager.js?v=30"></script>
     <script type="text/javascript" src="UIStateManager.js?v=30"></script>
     <script type="text/javascript" src="FullscreenManager.js?v=30"></script>
@@ -563,9 +571,9 @@
     <script type="text/javascript" src="WebSocketClient.js?v=31"></script>
     <script type="text/javascript" src="ErrorReporter.js?v=1"></script>
     <script type="text/javascript" src="WaveformRenderer.js?v=30"></script>
-    <script type="text/javascript" src="TouchHandler.js?v=39"></script>
+        <script type="text/javascript" src="TouchHandler.js?v=40"></script>
     <script type="text/javascript" src="WhisperEngine.js?v=31"></script>
     <script type="text/javascript" src="VoiceHandler.js?v=30"></script>
-    <script type="text/javascript" src="trackpad.js?v=34"></script>
+    <script type="text/javascript" src="trackpad.js?v=35"></script>
 </body>
 </html>

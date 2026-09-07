@@ -15,11 +15,14 @@ const CONFIG = {
  ZOOM_SENSITIVITY: 0.005, // Zoom sensitivity multiplier
  },
 
- // Mouse sensitivity multipliers
+ // Mouse sensitivity multipliers.
+ // These are END-TO-END cursor speeds (finger px → cursor px): the former
+ // hidden ×2.5 in MouseController (MASTER_SPEED) is folded in here so this
+ // is the single place to tune the feel. MouseController now applies ×1.
  SENSITIVITY: {
- sensitive: 2.0,
- normal: 1.25,
- precision: 0.35,
+ sensitive: 5.0,
+ normal: 3.125,
+ precision: 0.875,
  },
 
  // Default settings

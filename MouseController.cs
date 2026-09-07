@@ -29,7 +29,7 @@ namespace MouseController
         private const byte VK_TAB = 0x09;
         private const byte VK_A = 0x41;
 
-        private const double MASTER_SPEED = 2.5; // Increased for smoother, more responsive tracking
+        private const double MASTER_SPEED = 1.0; // Sensitivity now comes fully from the client (CONFIG.SENSITIVITY); this stays 1:1
         private const double SCROLL_SPEED = 2.0; // Scroll smoothing multiplier
         private static double accumDx = 0;
         private static double accumDy = 0;
@@ -57,9 +57,12 @@ namespace MouseController
                     switch (type)
                     {
                         case "move":
-                            int dx = root.GetProperty("dx").GetInt32();
-                            int dy = root.GetProperty("dy").GetInt32();
-                            ApplyMove(dx, dy);
+                            // Deltas arrive as fractional px (subpixel client
+                            // deltas); the accumulator below converts the
+                            // stream into whole-pixel mouse_event calls.
+                            double fdx = GetNum(root, "dx");
+                            double fdy = GetNum(root, "dy");
+                            ApplyMove(fdx, fdy);
                             break;
 
                         case "click":
@@ -166,7 +169,7 @@ case "clipboard":
             }
         }
 
-        private static void ApplyMove(int dx, int dy)
+        private static void ApplyMove(double dx, double dy)
         {
             // Direct accumulator for minimal latency - no LERP
             accumDx += dx * MASTER_SPEED;
@@ -195,5 +198,17 @@ case "clipboard":
         // cases to "" so the router below has one safe, non-null accessor.
         static string Str(JsonElement root, string prop) =>
             root.TryGetProperty(prop, out var el) ? el.GetString() ?? "" : "";
+
+        // Same defensive read for numbers: accepts fractional deltas and
+        // collapses missing/non-numeric fields to 0 instead of throwing.
+        static double GetNum(JsonElement root, string prop)
+        {
+            if (!root.TryGetProperty(prop, out var el)) return 0;
+            return el.ValueKind switch
+            {
+                JsonValueKind.Number => el.GetDouble(),
+                _ => 0,
+            };
+        }
     }
 }
