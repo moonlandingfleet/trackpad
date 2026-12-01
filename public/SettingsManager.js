@@ -6,7 +6,6 @@ class SettingsManager {
  isHorizontalScrollEnabled: CONFIG.DEFAULTS.horizontalScrollEnabled,
  isPinchZoomEnabled: CONFIG.DEFAULTS.pinchZoomEnabled,
  sensitivity: CONFIG.DEFAULTS.sensitivity,
- isSpanish: CONFIG.DEFAULTS.spanish,
  isAutoHideBar: CONFIG.DEFAULTS.autoHideBar,
  };
  this._loadSettings();
@@ -18,7 +17,6 @@ class SettingsManager {
  this.settings.isHorizontalScrollEnabled = localStorage.getItem(CONFIG.STORAGE_KEYS.HORIZONTAL_SCROLL) !== 'false';
  this.settings.isPinchZoomEnabled = localStorage.getItem(CONFIG.STORAGE_KEYS.PINCH_ZOOM) !== 'false';
  this.settings.sensitivity = localStorage.getItem(CONFIG.STORAGE_KEYS.SENSITIVITY) || CONFIG.DEFAULTS.sensitivity;
- this.settings.isSpanish = localStorage.getItem(CONFIG.STORAGE_KEYS.SPANISH) === 'true';
  this.settings.isAutoHideBar = localStorage.getItem(CONFIG.STORAGE_KEYS.AUTO_HIDE_BAR) !== 'false';
  }
 
@@ -28,7 +26,6 @@ class SettingsManager {
  localStorage.setItem(CONFIG.STORAGE_KEYS.HORIZONTAL_SCROLL, this.settings.isHorizontalScrollEnabled);
  localStorage.setItem(CONFIG.STORAGE_KEYS.PINCH_ZOOM, this.settings.isPinchZoomEnabled);
  localStorage.setItem(CONFIG.STORAGE_KEYS.SENSITIVITY, this.settings.sensitivity);
- localStorage.setItem(CONFIG.STORAGE_KEYS.SPANISH, this.settings.isSpanish);
  localStorage.setItem(CONFIG.STORAGE_KEYS.AUTO_HIDE_BAR, this.settings.isAutoHideBar);
  }
 
@@ -37,7 +34,6 @@ class SettingsManager {
  if (elements.reverseScrollToggle) elements.reverseScrollToggle.checked = this.settings.isReverseScroll;
  if (elements.horizontalScrollToggle) elements.horizontalScrollToggle.checked = this.settings.isHorizontalScrollEnabled;
  if (elements.pinchZoomToggle) elements.pinchZoomToggle.checked = this.settings.isPinchZoomEnabled;
- if (elements.spanishToggle) elements.spanishToggle.checked = this.settings.isSpanish;
  if (elements.autohideBarToggle) elements.autohideBarToggle.checked = this.settings.isAutoHideBar;
 
  const radios = [

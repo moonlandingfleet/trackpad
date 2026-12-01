@@ -11,8 +11,10 @@ const CONFIG = {
  TAP_MAX_DISTANCE: 1, // Max movement to still count as tap
  TAP_MAX_DURATION: 250, // Max touch duration for tap (ms)
  SCROLL_MIN: 0.5, // Minimum scroll movement
- PINCH_MIN: 5, // Minimum pinch distance change to register zoom
- ZOOM_SENSITIVITY: 0.005, // Zoom sensitivity multiplier
+ PINCH_MIN: 1, // Ignore sub-pixel pinch jitter
+ ZOOM_SENSITIVITY: 0.02, // Zoom steps per pixel of finger separation (fractional steps accumulate)
+ HOLD_SELECT_MS: 250, // One-finger hold before left button goes down
+ HOLD_SELECT_MOVE_TOLERANCE: 8, // Movement allowed before a hold is treated as cursor movement
  },
 
  // Mouse sensitivity multipliers.
@@ -32,7 +34,6 @@ const CONFIG = {
  horizontalScrollEnabled: true,
  pinchZoomEnabled: true,
  sensitivity: 'normal',
- spanish: false,
  autoHideBar: true,
  },
 
@@ -43,7 +44,6 @@ const CONFIG = {
  HORIZONTAL_SCROLL: 'trackpad_horizontal_scroll',
  PINCH_ZOOM: 'trackpad_pinch_zoom',
  SENSITIVITY: 'trackpad_sensitivity',
- SPANISH: 'trackpad_spanish',
  AUTO_HIDE_BAR: 'trackpad_autohide_bar',
  },
 
@@ -54,8 +54,6 @@ const CONFIG = {
 
  // Voice recognition (used by WhisperEngine)
  VOICE: {
- LANG_EN: 'en-US',
- LANG_ES: 'es-ES',
  SILENCE_TIMEOUT: 15000,
  VOLUME_THRESHOLD: 10,
  MAX_DURATION_MS: 180000,

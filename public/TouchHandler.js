@@ -6,7 +6,7 @@
  */
 
 class TouchHandler {
-    constructor({ sensitivityMultiplier, scrollEnabled, reverseScroll, horizontalScrollEnabled, pinchZoomEnabled, onMove, onScroll, onHScroll, onZoom, onClick }) {
+    constructor({ sensitivityMultiplier, scrollEnabled, reverseScroll, horizontalScrollEnabled, pinchZoomEnabled, onMove, onScroll, onHScroll, onZoom, onClick, onSelectStart, onSelectEnd }) {
         this.sensitivityMultiplier = sensitivityMultiplier;
         this.scrollEnabled = scrollEnabled;
         this.reverseScroll = reverseScroll;
@@ -17,6 +17,8 @@ class TouchHandler {
         this.onHScroll = onHScroll;
         this.onZoom = onZoom;
         this.onClick = onClick;
+        this.onSelectStart = onSelectStart;
+        this.onSelectEnd = onSelectEnd;
 
         this.lastTouchX = 0;
         this.lastTouchY = 0;
@@ -31,10 +33,50 @@ class TouchHandler {
         this.lastTouchCount = 0;
         this.initialPinchDistance = 0;
         this.lastPinchDistance = 0;
+        this._zoomAccum = 0;
+
+        this._holdTimer = null;
+        this._holdCandidate = false;
+        this._holdStartX = 0;
+        this._holdStartY = 0;
+        this.isHoldSelecting = false;
 
         this.handleTouchStart = this.handleTouchStart.bind(this);
         this.handleTouchMove = this.handleTouchMove.bind(this);
         this.handleTouchEnd = this.handleTouchEnd.bind(this);
+        this.handleTouchCancel = this.handleTouchCancel.bind(this);
+    }
+
+    cancelHoldSelect() {
+        if (this._holdTimer) {
+            clearTimeout(this._holdTimer);
+            this._holdTimer = null;
+        }
+        this._holdCandidate = false;
+        if (this.isHoldSelecting) {
+            this.isHoldSelecting = false;
+            if (this.onSelectEnd) this.onSelectEnd();
+        }
+    }
+
+    _resetGestureState() {
+        this.isTap = false;
+        this.isScrolling = false;
+        this.isHorizontalScrolling = false;
+        this.isPinching = false;
+        this._scrollAxis = null;
+        this.lastTouchCount = 0;
+        this._zoomAccum = 0;
+    }
+
+    _startHoldTimer() {
+        this._holdTimer = setTimeout(() => {
+            this._holdTimer = null;
+            if (!this._holdCandidate || this.isHoldSelecting || this.lastTouchCount !== 1) return;
+            this._holdCandidate = false;
+            this.isHoldSelecting = true;
+            if (this.onSelectStart) this.onSelectStart();
+        }, CONFIG.TOUCH.HOLD_SELECT_MS);
     }
 
     updateSettings({ scrollEnabled, reverseScroll, sensitivityMultiplier, horizontalScrollEnabled, pinchZoomEnabled }) {
@@ -50,6 +92,7 @@ class TouchHandler {
         trackpadElement.addEventListener('touchstart', this.handleTouchStart, { passive: false });
         trackpadElement.addEventListener('touchmove', this.handleTouchMove, { passive: false });
         trackpadElement.addEventListener('touchend', this.handleTouchEnd, { passive: false });
+        trackpadElement.addEventListener('touchcancel', this.handleTouchCancel, { passive: false });
         // Long-press must never open a context/selection menu on the pad —
         // it swallows the touchmove stream and the cursor feels stuck.
         this._preventContextMenu = (e) => e.preventDefault();
@@ -61,6 +104,7 @@ class TouchHandler {
         trackpadElement.removeEventListener('touchstart', this.handleTouchStart);
         trackpadElement.removeEventListener('touchmove', this.handleTouchMove);
         trackpadElement.removeEventListener('touchend', this.handleTouchEnd);
+        trackpadElement.removeEventListener('touchcancel', this.handleTouchCancel);
         if (this._preventContextMenu) {
             trackpadElement.removeEventListener('contextmenu', this._preventContextMenu);
             this._preventContextMenu = null;
@@ -89,16 +133,23 @@ class TouchHandler {
         this.lastTouchCount = e.touches.length;
 
         if (e.touches.length === 1) {
+            this.cancelHoldSelect();
             this.lastTouchX = e.touches[0].clientX;
             this.lastTouchY = e.touches[0].clientY;
+            this._holdStartX = this.lastTouchX;
+            this._holdStartY = this.lastTouchY;
             this.touchStartTime = Date.now();
             this.isTap = true;
             this.isScrolling = false;
             this.isHorizontalScrolling = false;
             this.isPinching = false;
             this._scrollAxis = null;
+            this._zoomAccum = 0;
+            this._holdCandidate = true;
+            this._startHoldTimer();
 
-        } else if (e.touches.length === 2 && this.scrollEnabled) {
+        } else if (e.touches.length === 2) {
+            this.cancelHoldSelect();
             this.lastTouchX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
             this.lastTouchY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
             this.touchStartTime = Date.now();
@@ -106,12 +157,18 @@ class TouchHandler {
             this.isScrolling = false;
             this.isHorizontalScrolling = false;
             this._scrollAxis = null;
+            this._zoomAccum = 0;
 
             if (this.pinchZoomEnabled) {
                 this.initialPinchDistance = this._getPinchDistance(e.touches[0], e.touches[1]);
                 this.lastPinchDistance = this.initialPinchDistance;
                 this.isPinching = true;
+            } else {
+                this.isPinching = false;
             }
+        } else {
+            this.cancelHoldSelect();
+            this._resetGestureState();
         }
     }
 
@@ -123,7 +180,7 @@ class TouchHandler {
         e.preventDefault();
 
         if (e.touches.length === 1 && !this.isScrolling && !this.isHorizontalScrolling) {
-            // Single finger movement: cursor movement
+            // Single finger movement: cursor movement, or text selection while held.
             const dx = e.touches[0].clientX - this.lastTouchX;
             const dy = e.touches[0].clientY - this.lastTouchY;
             this.lastTouchX = e.touches[0].clientX;
@@ -133,6 +190,27 @@ class TouchHandler {
                 if (Math.abs(dx) > CONFIG.TOUCH.TAP_MAX_DISTANCE || Math.abs(dy) > CONFIG.TOUCH.TAP_MAX_DISTANCE) {
                     this.isTap = false;
                 }
+
+                if (this._holdCandidate && !this.isHoldSelecting) {
+                    const travel = Math.hypot(
+                        this.lastTouchX - this._holdStartX,
+                        this.lastTouchY - this._holdStartY
+                    );
+                    if (travel > CONFIG.TOUCH.HOLD_SELECT_MOVE_TOLERANCE) {
+                        // Ordinary drag: cursor movement wins over the hold timer.
+                        if (this._holdTimer) clearTimeout(this._holdTimer);
+                        this._holdTimer = null;
+                        this._holdCandidate = false;
+                    }
+                }
+
+                if (this.isHoldSelecting) {
+                    // Move the OS cursor while the left button is down; Windows
+                    // turns that into a text selection. No extra protocol message.
+                    if (this.onMove) this.onMove(dx, dy);
+                    return;
+                }
+
                 const speed = CONFIG.SENSITIVITY[this.sensitivityMultiplier] || CONFIG.SENSITIVITY.normal;
                 if (this.onMove) {
                     // Send subpixel deltas as-is: MouseController keeps a
@@ -142,20 +220,47 @@ class TouchHandler {
                     this.onMove(dx * speed, dy * speed);
                 }
             }
+            return;
+        }
 
-        } else if ((e.touches.length === 2 && this.scrollEnabled) || (e.touches.length === 1 && (this.isScrolling || this.isHorizontalScrolling))) {
-            // Two-finger scrolling (+ pinch), or one finger continuing after two-finger scroll started
-            // DO NOT clear isTap here — the original code relied on duration-only check at touchEnd
-            const currentX = e.touches.length === 2
-                ? (e.touches[0].clientX + e.touches[1].clientX) / 2
-                : e.touches[0].clientX;
-            const currentY = e.touches.length === 2
-                ? (e.touches[0].clientY + e.touches[1].clientY) / 2
-                : e.touches[0].clientY;
+        if (e.touches.length !== 2 &&
+            !(e.touches.length === 1 && (this.isScrolling || this.isHorizontalScrolling))) {
+            return;
+        }
 
-            const dy = currentY - this.lastTouchY;
-            const dx = currentX - this.lastTouchX;
+        // Two-finger scrolling (+ pinch), or one finger continuing after two-finger scroll started.
+        const currentX = e.touches.length === 2
+            ? (e.touches[0].clientX + e.touches[1].clientX) / 2
+            : e.touches[0].clientX;
+        const currentY = e.touches.length === 2
+            ? (e.touches[0].clientY + e.touches[1].clientY) / 2
+            : e.touches[0].clientY;
 
+        const dy = currentY - this.lastTouchY;
+        const dx = currentX - this.lastTouchX;
+        let pinchingNow = false;
+
+        // Pinch zoom. Runs before pan so a spread doesn't also drag the page
+        // when the midpoint shifts slightly.
+        if (e.touches.length === 2 && this.pinchZoomEnabled && this.isPinching) {
+            const currentPinchDistance = this._getPinchDistance(e.touches[0], e.touches[1]);
+            const distanceDelta = currentPinchDistance - this.lastPinchDistance;
+            if (Math.abs(distanceDelta) > CONFIG.TOUCH.PINCH_MIN) {
+                pinchingNow = true;
+                // Requested mapping is fixed: fingers apart = zoom out (negative
+                // wheel), fingers together = zoom in. Reverse scroll does not flip it.
+                const zoomDelta = -distanceDelta * CONFIG.TOUCH.ZOOM_SENSITIVITY;
+                this._zoomAccum += zoomDelta;
+                const steps = Math.trunc(this._zoomAccum);
+                if (steps !== 0) {
+                    this._zoomAccum -= steps;
+                    if (this.onZoom) this.onZoom(steps);
+                }
+                this.lastPinchDistance = currentPinchDistance;
+            }
+        }
+
+        if (!pinchingNow && this.scrollEnabled) {
             // Axis lock: commit to the dominant direction on the first
             // significant move; the other axis stays off for this gesture.
             if (!this._scrollAxis) {
@@ -187,56 +292,41 @@ class TouchHandler {
                 const scrollDx = this.reverseScroll ? -Math.round(dx) : Math.round(dx);
                 this.onHScroll(scrollDx);
             }
-
-            // Pinch zoom (respects reverseScroll)
-            if (e.touches.length === 2 && this.pinchZoomEnabled && this.isPinching) {
-                const currentPinchDistance = this._getPinchDistance(e.touches[0], e.touches[1]);
-                const distanceDelta = currentPinchDistance - this.lastPinchDistance;
-                const scrollDelta = this.reverseScroll ? -distanceDelta : distanceDelta;
-
-                if (Math.abs(scrollDelta) > CONFIG.TOUCH.PINCH_MIN) {
-                    const zoomDelta = scrollDelta * CONFIG.TOUCH.ZOOM_SENSITIVITY;
-                    if (this.onZoom) {
-                        this.onZoom(zoomDelta);
-                    }
-                    this.lastPinchDistance = currentPinchDistance;
-                }
-            }
-
-            this.lastTouchX = currentX;
-            this.lastTouchY = currentY;
         }
+
+        this.lastTouchX = currentX;
+        this.lastTouchY = currentY;
     }
 
     handleTouchEnd(e) {
+        const wasSelecting = this.isHoldSelecting;
+        this.cancelHoldSelect();
+
         // Two-finger tap -> right click
-        // Original logic: only check lastTouchCount + isTap + duration
-        if (this.lastTouchCount === 2 && this.isTap && (Date.now() - this.touchStartTime) < CONFIG.TOUCH.TAP_MAX_DURATION) {
+        if (this.lastTouchCount === 2 && this.isTap && !wasSelecting &&
+            (Date.now() - this.touchStartTime) < CONFIG.TOUCH.TAP_MAX_DURATION) {
             if (this.onClick) this.onClick('right');
-            this.isTap = false;
-            this.isScrolling = false;
-            this.isHorizontalScrolling = false;
-            this.isPinching = false;
-            this._scrollAxis = null;
-            this.lastTouchCount = 0;
+            this._resetGestureState();
             return;
         }
 
         // Single-finger tap -> left click
-        if (this.isTap && (Date.now() - this.touchStartTime) < CONFIG.TOUCH.TAP_MAX_DURATION) {
+        if (this.isTap && !wasSelecting &&
+            (Date.now() - this.touchStartTime) < CONFIG.TOUCH.TAP_MAX_DURATION) {
             if (this.onClick) this.onClick('left');
         }
 
-        this.isTap = false;
-        this.isScrolling = false;
-        this.isHorizontalScrolling = false;
-        this.isPinching = false;
-        this._scrollAxis = null;
-        this.lastTouchCount = 0;
+        this._resetGestureState();
+    }
+
+    handleTouchCancel(e) {
+        e.preventDefault();
+        this.cancelHoldSelect();
+        this._resetGestureState();
     }
 }
 
-TouchHandler.BUILD = 'v40';
+TouchHandler.BUILD = 'v42';
 
 if (typeof window !== 'undefined') {
     window.TouchHandler = TouchHandler;

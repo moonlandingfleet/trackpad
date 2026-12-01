@@ -1,6 +1,5 @@
 class VoiceHandler {
-  constructor({ isSpanish = false, wsClient, onResult, onStart, onEnd, onError, onListeningChange, onFrequencyData, onVADStatus }) {
-    this.isSpanish = isSpanish;
+  constructor({ wsClient, onResult, onStart, onEnd, onError, onListeningChange, onFrequencyData, onVADStatus }) {
     this.wsClient = wsClient;
     this.onResult = onResult;
     this.onStart = onStart;
@@ -18,7 +17,10 @@ class VoiceHandler {
     const hasMic = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
     if (!hasMic) {
       console.error('[VOICE]', 'No microphone access available');
-      alert('Microphone access is required for voice dictation.');
+      // Insecure-origin case (phone over plain-HTTP WiFi): show the
+      // explanatory banner instead of a bare alert.
+      if (window.showMicBanner) window.showMicBanner();
+      else alert('Microphone access is required for voice dictation.');
       return false;
     }
     console.log('[VOICE]', 'INIT OK — Whisper-only mode');
@@ -33,7 +35,7 @@ class VoiceHandler {
     if (this.onStart) this.onStart();
 
   this.whisperEngine = new WhisperEngine({
-      language: this.isSpanish ? 'es' : 'en',
+      language: 'en',
       onResult: (text) => {
         console.log('[VOICE]', 'WHISPER RESULT:', text);
         if (this.onResult) this.onResult(text);
@@ -79,13 +81,6 @@ class VoiceHandler {
       this.stop();
     } else {
       this.start();
-    }
-  }
-
-  setSpanish(isSpanish) {
-    this.isSpanish = isSpanish;
-    if (this.whisperEngine) {
-      this.whisperEngine.setLanguage(isSpanish ? 'es' : 'en');
     }
   }
 

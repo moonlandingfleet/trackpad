@@ -3,10 +3,26 @@ import os
 import json
 import riva.client
 
-FUNCTION_ID = "b702f636-f60c-4a3d-a6f4-f3568c13bd7d"
+# Parakeet-tdt-0.6b-v3 — multilingual ASR (25 European languages).
+# The model auto-detects the spoken language; language_code is only a hint.
+FUNCTION_ID = "2b940e91-a70e-4483-a958-d50408b96589"
+
+# Client sends bare 2-letter codes; this endpoint only serves specific locale
+# variants (en-US is rejected, en-GB is served), so map to documented ones.
+DEFAULT_REGIONS = {
+    "en": "en-GB",
+    "es": "es-ES",
+}
 
 
-def transcribe(audio_data, api_key, language="en"):
+def normalize_language(lang):
+    lang = (lang or "").strip() or "en-US"
+    if "-" not in lang:
+        return DEFAULT_REGIONS.get(lang.lower(), lang)
+    return lang
+
+
+def transcribe(audio_data, api_key, language="en-US"):
     auth = riva.client.Auth(
         uri="grpc.nvcf.nvidia.com:443",
         use_ssl=True,
@@ -41,7 +57,7 @@ if __name__ == "__main__":
         sys.exit(1)
 
     source = sys.argv[1] if len(sys.argv) > 1 else "-"
-    language = sys.argv[2] if len(sys.argv) > 2 else "en"
+    language = normalize_language(sys.argv[2] if len(sys.argv) > 2 else "en")
 
     try:
         if source == "-":

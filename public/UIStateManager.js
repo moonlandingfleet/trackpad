@@ -186,6 +186,19 @@ class UIStateManager {
     }
   }
 
+  // Used by AI refinement: swap the whole transcript instead of appending.
+  replaceDictationText(text) {
+    if (!this.elements.dictationBox) return;
+    this._finalText = (text || '').trim();
+    this._interimText = '';
+    this._renderText();
+    this._toggleHasText();
+    this.updateBottomBarVisibility();
+    if (this.elements.dictationBox) {
+      this.elements.dictationBox.scrollTop = this.elements.dictationBox.scrollHeight;
+    }
+  }
+
   clearDictation() {
     if (this.elements.dictationBox) {
       this._finalText = '';

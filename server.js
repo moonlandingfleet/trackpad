@@ -245,6 +245,90 @@ function _transcribeWithRetry(ws, audioBuffer, lang, apiKey, attempt, t0) {
   });
 }
 
+function handleAiRefine(ws, text) {
+  const apiKey = process.env.ZAI_API_KEY || '';
+  if (!apiKey) {
+    ws.send(JSON.stringify({ type: 'ai_refine_result', error: 'ZAI_API_KEY not set on server' }));
+    return;
+  }
+  const trimmed = (text || '').trim();
+  if (!trimmed) {
+    ws.send(JSON.stringify({ type: 'ai_refine_result', error: 'No text to refine' }));
+    return;
+  }
+  _aiRefineWithRetry(ws, trimmed, apiKey, 0, Date.now());
+}
+
+function _aiRefineWithRetry(ws, text, apiKey, attempt, t0) {
+  const pythonScript = path.join(__dirname, 'refine_text.py');
+
+  const child = spawn(getPythonCmd(), [pythonScript], {
+    env: { ...process.env, ZAI_API_KEY: apiKey },
+    stdio: ['pipe', 'pipe', 'pipe'],
+  });
+
+  let stdout = '';
+  let stderr = '';
+  let killed = false;
+
+  // Thinking-disabled MiniMax answers in ~2-5s. Hard ceiling 70s (above
+  // Python's 55s HTTP timeout) so the process never outlives its own retry;
+  // on kill we surface a 'raw' fallback flag so the client shows the raw
+  // transcript with a toast instead of a silent hang / lost text.
+  const timeout = setTimeout(() => {
+    killed = true;
+    child.kill();
+  }, 70000);
+
+  child.stdout.on('data', (d) => { stdout += d.toString(); });
+  child.stderr.on('data', (d) => {
+    const chunk = d.toString();
+    stderr += chunk;
+    log.debug('Python stderr:', chunk.trim());
+  });
+  child.stdout.on('error', () => {});
+  child.stderr.on('error', () => {});
+  child.stdin.on('error', () => {});
+  child.stdin.write(JSON.stringify({ text }));
+  child.stdin.end();
+
+  child.on('close', (code) => {
+    clearTimeout(timeout);
+
+    if (killed) {
+      stderr += ' Process timed out after 70s';
+    }
+
+    if (code !== 0 || killed) {
+      const errMsg = (stderr || `Process exited with code ${code}`).slice(0, 300);
+      log.warn(`AI refine ${killed ? 'timed out' : 'failed'}:`, errMsg);
+      analytics.reportError('ai_refine', errMsg, { attempt });
+      // Send raw fallback with a 'raw' flag so the UI can badge it.
+      ws.send(JSON.stringify({ type: 'ai_refine_result', error: errMsg, fallback: 'raw' }));
+      return;
+    }
+
+    try {
+      const result = JSON.parse(stdout.trim());
+      if (result.error) {
+        ws.send(JSON.stringify({ type: 'ai_refine_result', error: result.error, fallback: 'raw' }));
+      } else {
+        log.info(`AI refine done in ${(Date.now() - t0).toFixed(0)}ms`);
+        ws.send(JSON.stringify({ type: 'ai_refine_result', text: result.text }));
+      }
+    } catch (e) {
+      ws.send(JSON.stringify({ type: 'ai_refine_result', error: 'Failed to parse refinement', fallback: 'raw' }));
+    }
+  });
+
+  child.on('error', (err) => {
+    clearTimeout(timeout);
+    log.error('Python spawn error:', err.message);
+    analytics.reportError('ai_refine', err.message, { attempt });
+    ws.send(JSON.stringify({ type: 'ai_refine_result', error: err.message, fallback: 'raw' }));
+  });
+}
+
 function _parseBinaryAudioFrame(data) {
   if (!Buffer.isBuffer(data)) return null;
 
@@ -349,6 +433,10 @@ wss.on('connection', (ws, req) => {
           handleWhisperTranscribe(ws, audioBuffer, lang);
           return;
         }
+        if (data.type === 'ai_refine') {
+          handleAiRefine(ws, typeof data.text === 'string' ? data.text : '');
+          return;
+        }
         sendToMouse(data);
         return;
       } catch (_) {}
@@ -369,6 +457,8 @@ wss.on('connection', (ws, req) => {
 
   ws.on('close', () => {
     log.info('Tablet disconnected');
+    // Belt-and-braces: if the tablet vanished mid-hold, release the mouse button.
+    sendToMouse({ type: 'mouseup', button: 'left' });
     perf.onDisconnect();
     analytics.event('session_end', { sessionId });
   });
@@ -393,6 +483,7 @@ function findAdb() {
       const result = require('child_process').spawnSync(candidate, ['version'], { timeout: 5000 });
       if (result.status === 0) {
         adbPath = candidate;
+        log.info('ADB found at:', candidate);
         return adbPath;
       }
     } catch (_) {}
@@ -400,41 +491,79 @@ function findAdb() {
   return null;
 }
 
+let lastAdbState = null;
 function tryAdbReverse() {
   const adb = findAdb();
-  if (!adb) return;
+  if (!adb) {
+    if (lastAdbState !== 'no-adb') {
+      lastAdbState = 'no-adb';
+      log.error('ADB not found. Install Android "platform-tools" (Android Studio itself is not required) or add adb to PATH.');
+    }
+    return;
+  }
   try {
     const { spawnSync } = require('child_process');
     const result = spawnSync(adb, ['reverse', 'tcp:3333', 'tcp:3333'], { timeout: 10000 });
     if (result.status === 0) {
-      log.info('ADB reverse successful (auto-retry)');
+      if (lastAdbState !== 'ok') {
+        lastAdbState = 'ok';
+        log.info('ADB reverse successful');
+      }
+    } else if (lastAdbState !== 'fail') {
+      lastAdbState = 'fail';
+      const detail = (result.stderr || '').toString().trim().split('\n')[0] || `exit code ${result.status}`;
+      log.error('ADB reverse failed:', detail);
     }
-  } catch (_) {}
+  } catch (e) {
+    if (lastAdbState !== 'error') {
+      lastAdbState = 'error';
+      log.error('ADB reverse error:', e.message);
+    }
+  }
 }
 
 function startAdbWatcher() {
   tryAdbReverse();
+  setInterval(tryAdbReverse, 15000);
 }
 
 setTimeout(startAdbWatcher, 5000);
 
 // --- Start server ---
 const PORT = Number(process.env.PORT) || 3333;
-// USB-only design: the tablet reaches us via `adb reverse` → PC loopback,
-// so bind to 127.0.0.1 and stay invisible to the LAN.
-server.listen(PORT, '127.0.0.1', () => {
+// Bound to all interfaces so both the USB-tethered tablet (adb reverse →
+// loopback) and WiFi clients (phone) can reach it. The USB path works
+// unchanged. Set HOST=127.0.0.1 to go back to USB-only (invisible to LAN).
+// NOTE: there is no auth — anyone on the LAN could drive mouse/keyboard.
+// Keep the firewall rule scoped to LocalSubnet (see setup-firewall.ps1).
+const HOST = process.env.HOST || '0.0.0.0';
+
+function lanUrls(port) {
+  const urls = [];
+  for (const list of Object.values(os.networkInterfaces())) {
+    for (const ni of list || []) {
+      if (ni.family === 'IPv4' && !ni.internal) urls.push(`http://${ni.address}:${port}`);
+    }
+  }
+  return urls;
+}
+
+server.listen(PORT, HOST, () => {
   const hasKey = !!process.env.NVIDIA_API_KEY;
+  const wifiLines = lanUrls(PORT).map((u) => `             ${u}`).join('\n') || '             (no LAN IPv4 found — check the WiFi adapter)';
   console.log(`
 =========================================
-USB TRACKPAD SERVER RUNNING
+TRACKPAD SERVER RUNNING (USB + WiFi)
 =========================================
-1. Connect tablet via USB.
-2. Enable USB Debugging.
+USB tablet:  Open http://localhost:3333 (adb reverse auto-runs every 15s)
+WiFi phone:  Open one of these on the phone (same WiFi network):
+${wifiLines}
+             One-time: powershell -ExecutionPolicy Bypass -File setup-firewall.ps1
+             Phone mic needs a secure context — see the on-page banner.
 Log: ${LOG_FILE}
-3. Run: adb reverse tcp:3333 tcp:3333
-4. Open http://localhost:3333 on tablet browser.
 -----------------------------------------
 Whisper ASR: ${hasKey ? 'NVIDIA_API_KEY set ✓' : 'NVIDIA_API_KEY not set (browser ASR only)'}
+Python refine: ${process.env.ZAI_API_KEY ? 'ZAI_API_KEY set ✓' : 'ZAI_API_KEY not set (use glm-4.7-flash)'}
 Python:      ${pythonCmd || 'lazy (detected on first transcription)'}
 =========================================
 `);

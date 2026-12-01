@@ -55,6 +55,36 @@
             background: #fff;
             box-shadow: 0 0 10px rgba(255, 255, 255, 0.8);
         }
+        /* Monochrome states: white pulse = listening, grey pulse = refining,
+           fast white blink = error. Black & white only, per the product look. */
+        #status-dot.listening {
+            background: #fff;
+            box-shadow: 0 0 14px rgba(255, 255, 255, 0.9);
+            animation: statusPulse 1.6s ease-in-out infinite;
+        }
+        #status-dot.refining {
+            background: #9e9e9e;
+            box-shadow: 0 0 10px rgba(255, 255, 255, 0.35);
+            animation: statusPulse 1s ease-in-out infinite;
+        }
+        #status-dot.error {
+            background: #fff;
+            box-shadow: 0 0 14px rgba(255, 255, 255, 0.9);
+            animation: statusBlink 0.6s linear infinite;
+        }
+        #status-dot.selecting {
+            background: #fff;
+            box-shadow: 0 0 6px rgba(255, 255, 255, 0.55);
+            transform: scale(0.8);
+        }
+        @keyframes statusPulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.6; transform: scale(1.15); }
+        }
+        @keyframes statusBlink {
+            0%, 49% { opacity: 1; }
+            50%, 100% { opacity: 0.25; }
+        }
         /* ============================================ SETTINGS BUTTON (GEAR ICON) ============================================ */
 #settingsBtn {
     position: absolute;
@@ -120,13 +150,16 @@
 }
 /* ============================================ COPY BUTTON ============================================ */
 #bottom-bar.recording .copy-btn,
-#bottom-bar.recording .clear-btn {
+#bottom-bar.recording .clear-btn,
+#bottom-bar.recording .ai-btn {
   opacity: 0;
   pointer-events: none;
   width: 0;
+  height: 0;
+  min-height: 0;
   margin: 0;
   overflow: hidden;
-  transition: opacity 0.2s, width 0.3s, margin 0.3s;
+  transition: opacity 0.2s, width 0.3s, height 0.3s, margin 0.3s;
 }
 .copy-btn {
   width: 44px;
@@ -167,6 +200,109 @@
             background: rgba(255, 255, 255, 0.15);
         }
 
+        /* ============================================ TOAST (non-blocking error/status) ============================================ */
+        #toast {
+          position: fixed;
+          bottom: 90px;
+          left: 50%;
+          transform: translateX(-50%) translateY(20px);
+          background: rgba(20, 20, 20, 0.95);
+          border: 1px solid rgba(255, 255, 255, 0.15);
+          color: #fff;
+          padding: 10px 16px;
+          border-radius: 12px;
+          font-size: 0.9rem;
+          font-family: 'Inter', sans-serif;
+          opacity: 0;
+          pointer-events: none;
+          z-index: 1000;
+          transition: opacity 0.2s, transform 0.2s;
+          max-width: 90vw;
+          text-align: center;
+          display: none;
+        }
+        #toast.show {
+          opacity: 1;
+          transform: translateX(-50%) translateY(0);
+          pointer-events: auto;
+        }
+        .toast-action {
+          margin-left: 12px;
+          background: none;
+          border: 1px solid rgba(255, 255, 255, 0.5);
+          border-radius: 6px;
+          color: #fff;
+          font: inherit;
+          font-weight: 600;
+          padding: 2px 8px;
+          cursor: pointer;
+        }
+        /* Monochrome toasts: intensity carries the meaning, not color. */
+        #toast.info  { border-color: rgba(255, 255, 255, 0.25); }
+        #toast.warn  { border-color: rgba(255, 255, 255, 0.55); }
+        #toast.error { border-color: rgba(255, 255, 255, 0.9); box-shadow: 0 0 14px rgba(255, 255, 255, 0.15); }
+        /* ============================================ MIC PULSE (listening indicator) ============================================ */
+        /* (defined next to #pttBtn above — no duplicate here) */
+        /* ============================================ BAR ACTIONS (AI / Copy / Clear) ============================================ */
+        .bar-actions {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          flex-shrink: 0;
+          gap: 8px;
+        }
+        .ai-btn,
+        .copy-btn,
+        .clear-btn {
+          width: 44px;
+          height: 44px;
+          border-radius: 14px;
+          border: none;
+          background: rgba(255, 255, 255, 0.08);
+          color: #fff;
+          cursor: pointer;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          flex-shrink: 0;
+          transition: opacity 0.2s, width 0.3s, margin 0.3s, height 0.3s, background 0.2s;
+        }
+        .ai-btn:active,
+        .copy-btn:active,
+        .clear-btn:active {
+          transform: scale(0.95);
+          background: rgba(255, 255, 255, 0.15);
+        }
+        .ai-btn .ai-dots {
+          display: none;
+        }
+        .ai-btn.busy {
+          pointer-events: none;
+        }
+        .ai-btn.busy .ai-icon {
+          display: none;
+        }
+        .ai-btn.busy .ai-dots {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 3px;
+        }
+        .ai-dots i {
+          width: 4px;
+          height: 4px;
+          border-radius: 50%;
+          background: currentColor;
+          animation: aiDot 1s infinite ease-in-out;
+        }
+        .ai-dots i:nth-child(2) { animation-delay: 0.15s; }
+        .ai-dots i:nth-child(3) { animation-delay: 0.3s; }
+        @keyframes aiDot {
+          0%, 100% { opacity: 0.25; transform: translateY(0); }
+          50% { opacity: 1; transform: translateY(-2px); }
+        }
+
         /* Fullscreen Button */
 .fullscreen-btn {
     position: fixed;
@@ -194,6 +330,35 @@
         }
 
         .fullscreen-btn svg {
+            pointer-events: none;
+        }
+        /* ============================================ CLOCK WIDGET (BOTTOM-LEFT, CARACAS TIME) ============================================ */
+        .clock-widget {
+            position: fixed;
+            bottom: 20px;
+            left: 20px;
+            width: 88px;
+            height: 44px;
+            border-radius: 999px; /* capsule: fully rounded ends, straight middle */
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: #fff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+            touch-action: auto;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        .clock-widget span {
+            font-size: 15px;
+            font-weight: 500;
+            letter-spacing: 0.5px;
+            font-variant-numeric: tabular-nums;
+            line-height: 1;
             pointer-events: none;
         }
         /* ============================================ QUOTE DISPLAY (CENTER - PROFESSIONAL) ============================================ */
@@ -243,7 +408,18 @@
   pointer-events: none;
   transform: translateX(-50%) translateY(20px);
 }
+/* Recording: soft white accent — you know it's live without shouting */
 #bottom-bar.recording {
+  border-color: rgba(255, 255, 255, 0.35);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3), 0 0 18px rgba(255, 255, 255, 0.08);
+}
+/* Refine success: one-shot white flash (class added/removed from JS) */
+@keyframes barFlash {
+  0% { border-color: rgba(255, 255, 255, 0.9); box-shadow: 0 0 24px rgba(255, 255, 255, 0.22); }
+  100% { border-color: var(--border); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3); }
+}
+#bottom-bar.flash-ok {
+  animation: barFlash 0.9s ease-out 1;
 }
 #dictation-wrap {
   flex: 1;
@@ -259,7 +435,10 @@
 }
 #dictation-wrap.has-text {
   min-height: 160px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
 }
+/* Recording keeps the original behavior: waveform owns the wrap,
+   textarea hidden — the soundwave is the nailing point, untouched. */
 #waveform {
   position: absolute;
   top: 0;
@@ -299,6 +478,10 @@
      dictation textarea must stay selectable/editable. */
   -webkit-user-select: text;
   user-select: text;
+}
+#dictationBox::placeholder {
+  color: rgba(255, 255, 255, 0.32);
+  font-style: italic;
 }
 #dictation-wrap.has-text #dictationBox {
   min-height: 160px;
@@ -453,6 +636,65 @@
             background: #1a1a1a;
             color: #fff;
         }
+        /* --- WiFi phone mode: rotate hint + mic banner (monochrome) --- */
+        #rotate-hint {
+          display: none;
+          position: fixed;
+          inset: 0;
+          z-index: 2000;
+          background: #050505;
+          color: #fff;
+          font-family: 'Inter', sans-serif;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          gap: 18px;
+          text-align: center;
+          font-size: 1.05rem;
+          letter-spacing: 0.06em;
+          opacity: 0.92;
+        }
+        #rotate-hint svg { opacity: 0.6; }
+        @media (orientation: portrait) and (pointer: coarse) {
+          #rotate-hint { display: flex; }
+        }
+        #mic-banner {
+          display: none;
+          position: fixed;
+          top: 14px;
+          left: 50%;
+          transform: translateX(-50%);
+          z-index: 1500;
+          background: rgba(20, 20, 20, 0.97);
+          border: 1px solid rgba(255, 255, 255, 0.4);
+          color: #fff;
+          font-family: 'Inter', sans-serif;
+          font-size: 0.8rem;
+          line-height: 1.5;
+          padding: 10px 30px 10px 14px;
+          border-radius: 12px;
+          max-width: min(92vw, 540px);
+          text-align: left;
+        }
+        #mic-banner b { display: block; margin-bottom: 4px; }
+        #mic-banner code {
+          font-family: monospace;
+          font-size: 0.75rem;
+          color: rgba(255, 255, 255, 0.85);
+          word-break: break-all;
+        }
+        #mic-banner button {
+          position: absolute;
+          top: 6px;
+          right: 10px;
+          background: none;
+          border: none;
+          color: #fff;
+          font-size: 0.95rem;
+          cursor: pointer;
+          opacity: 0.6;
+        }
+        #mic-banner button:hover { opacity: 1; }
     </style>
 </head>
 <body>
@@ -508,10 +750,6 @@
                 <input type="checkbox" id="pinch-zoom-toggle" checked>
             </div>
             <div class="setting-row">
-                <span>Spanish</span>
-                <input type="checkbox" id="spanish-toggle">
-            </div>
-            <div class="setting-row">
                 <span>Auto-hide Bar</span>
                 <input type="checkbox" id="autohide-bar-toggle" checked>
             </div>
@@ -543,37 +781,119 @@
     </svg>
 </button>
 
+<!-- Clock Widget (outside #trackpad for proper fixed positioning) -->
+<div id="clockWidget" class="clock-widget" title="Caracas (UTC-4)" aria-label="Local time in Caracas">
+    <span id="clockTime">--:--</span>
+</div>
+
 <!-- Bottom Bar (outside #trackpad for proper positioning) -->
 <div id="bottom-bar">
     <div id="dictation-wrap">
-        <textarea id="dictationBox"></textarea>
+        <textarea id="dictationBox" placeholder="Speak or type… your words appear here" spellcheck="false"></textarea>
         <canvas id="waveform"></canvas>
     </div>
       <span id="recTimer">3:00</span>
-      <button class="copy-btn" id="copyBtn" aria-label="Copy to PC">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <div class="bar-actions">
+        <button class="ai-btn" id="aiBtn" aria-label="AI" aria-busy="false">
+          <svg class="ai-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3L12 3Z"/>
+          </svg>
+          <span class="ai-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+        </button>
+        <button class="copy-btn" id="copyBtn" aria-label="Copy to PC">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
             <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-        </svg>
-    </button>
-    <button class="clear-btn" id="clearBtn" aria-label="Clear text">
-        <span style="font-weight:bold;font-size:1.25rem;line-height:1;display:flex;align-items:center;justify-content:center;">✕</span>
-    </button>
+          </svg>
+        </button>
+        <button class="clear-btn" id="clearBtn" aria-label="Clear text">
+          <span style="font-weight:bold;font-size:1.25rem;line-height:1;display:flex;align-items:center;justify-content:center;">✕</span>
+        </button>
+      </div>
 </div>
 
+    <div id="toast" class="toast error" style="display: none;"></div>
+
+    <!-- WiFi phone mode: full-screen hint while the device is portrait -->
+    <div id="rotate-hint">
+      <svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="5" y="4" width="14" height="16" rx="2" />
+        <path d="M2 12h4" />
+        <path d="M4 10l-2 2 2 2" />
+      </svg>
+      <div>Rotate to landscape</div>
+    </div>
+
+    <!-- Shown when the mic API is unavailable (insecure origin over WiFi) -->
+    <div id="mic-banner">
+      <b>Microphone unavailable on this connection</b>
+      Voice dictation needs a secure context. Two options:<br>
+      1. In Chrome open <code>chrome://flags/#unsafely-treat-insecure-origin-as-secure</code>,
+         add <code id="micBannerOrigin"></code>, tap Enable, and relaunch Chrome.<br>
+      2. Or connect this device by USB and open <code>http://localhost:3333</code>.
+      <button id="micBannerClose" aria-label="Dismiss">✕</button>
+    </div>
+
     <!-- JavaScript modules (load in dependency order) -->
-    <script type="text/javascript" src="config.js?v=31"></script>
-    <script type="text/javascript" src="SettingsManager.js?v=30"></script>
-    <script type="text/javascript" src="UIStateManager.js?v=30"></script>
-    <script type="text/javascript" src="FullscreenManager.js?v=30"></script>
-    <script type="text/javascript" src="QuoteManager.js?v=30"></script>
-    <script type="text/javascript" src="UIManager.js?v=30"></script>
-    <script type="text/javascript" src="WebSocketClient.js?v=31"></script>
-    <script type="text/javascript" src="ErrorReporter.js?v=1"></script>
-    <script type="text/javascript" src="WaveformRenderer.js?v=30"></script>
-        <script type="text/javascript" src="TouchHandler.js?v=40"></script>
-    <script type="text/javascript" src="WhisperEngine.js?v=31"></script>
-    <script type="text/javascript" src="VoiceHandler.js?v=30"></script>
-    <script type="text/javascript" src="trackpad.js?v=35"></script>
+    <script type="text/javascript" src="config.js?v=42"></script>
+        <script type="text/javascript" src="SettingsManager.js?v=42"></script>
+        <script type="text/javascript" src="UIStateManager.js?v=42"></script>
+        <script type="text/javascript" src="FullscreenManager.js?v=42"></script>
+        <script type="text/javascript" src="QuoteManager.js?v=42"></script>
+        <script type="text/javascript" src="UIManager.js?v=42"></script>
+        <script type="text/javascript" src="WebSocketClient.js?v=42"></script>
+        <script type="text/javascript" src="ErrorReporter.js?v=42"></script>
+        <script type="text/javascript" src="WaveformRenderer.js?v=42"></script>
+        <script type="text/javascript" src="TouchHandler.js?v=42"></script>
+        <script type="text/javascript" src="WhisperEngine.js?v=42"></script>
+        <script type="text/javascript" src="VoiceHandler.js?v=42"></script>
+        <script type="text/javascript" src="trackpad.js?v=42"></script>
+    <script>
+      // --- WiFi / phone mode helpers (mic banner, wake lock, service worker) ---
+      (function () {
+        window.showMicBanner = function () {
+          var b = document.getElementById('mic-banner');
+          if (b) b.style.display = 'block';
+        };
+        var originEl = document.getElementById('micBannerOrigin');
+        if (originEl) originEl.textContent = window.location.origin;
+        var closeBtn = document.getElementById('micBannerClose');
+        if (closeBtn) closeBtn.addEventListener('click', function () {
+          document.getElementById('mic-banner').style.display = 'none';
+          try { sessionStorage.setItem('micBannerDismissed', '1'); } catch (_) {}
+        });
+        // No getUserMedia → insecure origin (plain-HTTP LAN IP). Surface the
+        // banner once per session so phone users know why the mic is dead.
+        try {
+          if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) &&
+              !sessionStorage.getItem('micBannerDismissed')) {
+            window.showMicBanner();
+          }
+        } catch (_) {}
+
+        // Keep the screen awake while controlling the PC (secure contexts only;
+        // silently ignored elsewhere).
+        var wakeLock = null;
+        async function keepAwake() {
+          try {
+            if ('wakeLock' in navigator && !wakeLock) {
+              wakeLock = await navigator.wakeLock.request('screen');
+              wakeLock.addEventListener('release', function () { wakeLock = null; });
+            }
+          } catch (_) {}
+        }
+        document.addEventListener('visibilitychange', function () {
+          if (document.visibilityState === 'visible') keepAwake();
+        });
+        keepAwake();
+
+        // Service worker → makes the app installable as a landscape-locked PWA.
+        if ('serviceWorker' in navigator) {
+          window.addEventListener('load', function () {
+            navigator.serviceWorker.register('/sw.js').catch(function () {});
+          });
+        }
+      })();
+    </script>
 </body>
 </html>

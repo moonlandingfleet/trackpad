@@ -23,6 +23,7 @@ nul
 
 # Local config
 start.bat
+local-secrets.bat
 public/chatrae.md
 
 logs/

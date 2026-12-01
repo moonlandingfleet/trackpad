@@ -35,6 +35,7 @@ namespace MouseController
         private static double accumDy = 0;
         private static double accumScroll = 0;
         private static double accumHScroll = 0;
+        private static bool leftButtonHeld = false;
         // Using direct accumulators for minimal latency with subpixel precision
 
         static void Main(string[] args)
@@ -46,7 +47,10 @@ namespace MouseController
                 // ReadLine() returns null at EOF (parent process closed stdin) and
                 // "" for a blank line. Conflating them busy-spins at 100% CPU once
                 // the parent exits, because null is returned immediately forever.
-                if (line == null) break;
+                if (line == null) {
+                    ReleaseHeldButton();
+                    break;
+                }
                 if (line.Length == 0) continue;
                 try
                 {
@@ -68,6 +72,17 @@ namespace MouseController
                         case "click":
                             string button = Str(root, "button").ToLower();
                             Click(button == "left" ? MouseButtons.Left : MouseButtons.Right);
+                            break;
+
+                        case "mousedown":
+                            if (Str(root, "button").ToLower() == "left" && !leftButtonHeld) {
+                                mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, UIntPtr.Zero);
+                                leftButtonHeld = true;
+                            }
+                            break;
+
+                        case "mouseup":
+                            ReleaseHeldButton();
                             break;
 
                         case "scroll":
@@ -182,6 +197,13 @@ case "clipboard":
             {
                 mouse_event(MOUSEEVENTF_MOVE, moveX, moveY, 0, UIntPtr.Zero);
             }
+        }
+
+        private static void ReleaseHeldButton()
+        {
+            if (!leftButtonHeld) return;
+            mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, UIntPtr.Zero);
+            leftButtonHeld = false;
         }
 
         private static void Click(MouseButtons button)
